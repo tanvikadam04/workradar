@@ -1,0 +1,72 @@
+[
+  {
+    "id": "look-into-the-double-charge",
+    "title": "Look into the double charge",
+    "kind": "Request",
+    "source": "Slack",
+    "sourceDetail": "Slack, support channel, 4:31 pm",
+    "message": "A customer says she was charged twice for one order.",
+    "suggested": {
+      "owner": "Ravi",
+      "due": "2026-12-15",
+      "label": "Immediate",
+      "type": "Bug"
+    }
+  },
+  {
+    "id": "send-the-new-quote",
+    "title": "Send the new quote",
+    "kind": "Promise",
+    "source": "Email",
+    "sourceDetail": "Email, Sara to the client, 3:52 pm",
+    "message": "I'll send you the new quote by Thursday.",
+    "suggested": {
+      "owner": "Sara",
+      "due": "2026-12-17",
+      "label": "Important",
+      "type": "Follow-up"
+    }
+  },
+  {
+    "id": "check-the-export-bug",
+    "title": "Check the export bug",
+    "kind": "Promise",
+    "source": "Slack",
+    "sourceDetail": "Slack, Kabir, 4:05 pm",
+    "message": "I'll look at the export bug tomorrow morning.",
+    "suggested": {
+      "owner": "Kabir",
+      "due": "2026-12-16",
+      "label": "Urgent",
+      "type": "Bug"
+    }
+  },
+  {
+    "id": "add-the-second-office-to-the-contact-page",
+    "title": "Add the second office to the contact page",
+    "kind": "Request",
+    "source": "Email",
+    "sourceDetail": "Email, from the client, 2:40 pm",
+    "message": "Can you add our second office to the contact page?",
+    "suggested": {
+      "owner": "Kabir",
+      "due": "2026-12-18",
+      "label": "Important",
+      "type": "Change request"
+    }
+  },
+  {
+    "id": "fix-the-blurry-photos-on-tablets",
+    "title": "Fix the blurry photos on tablets",
+    "kind": "Request",
+    "source": "Jira",
+    "sourceDetail": "Jira, new ticket, 11:48 am",
+    "message": "Photos look blurry on tablets.",
+    "suggested": {
+      "owner": "Meera",
+      "due": "2026-12-21",
+      "label": "Can wait",
+      "type": "Bug"
+    }
+  }
+]

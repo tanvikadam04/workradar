@@ -1,0 +1,37 @@
+[
+  {
+    "name": "Neha",
+    "role": "manager",
+    "color": "#FFB59E"
+  },
+  {
+    "name": "Ravi",
+    "role": "member",
+    "color": "#BBD3FF"
+  },
+  {
+    "name": "Meera",
+    "role": "member",
+    "color": "#FFC9DE"
+  },
+  {
+    "name": "Aman",
+    "role": "member",
+    "color": "#FFD58A"
+  },
+  {
+    "name": "Sara",
+    "role": "member",
+    "color": "#BFE8C4"
+  },
+  {
+    "name": "Kabir",
+    "role": "member",
+    "color": "#D9CBFF"
+  },
+  {
+    "name": "Isha",
+    "role": "member",
+    "color": "#A9E3E6"
+  }
+]

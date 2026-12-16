@@ -1,0 +1,51 @@
+[
+  {
+    "at": "4:20 pm",
+    "who": "AI",
+    "text": "Found 2 promises in messages",
+    "source": "Slack, email",
+    "status": "New"
+  },
+  {
+    "at": "3:40 pm",
+    "who": "Kabir",
+    "text": "Merged the search filters",
+    "source": "GitHub",
+    "status": "Ready to check"
+  },
+  {
+    "at": "2:15 pm",
+    "who": "Ravi",
+    "text": "Restored a client's account",
+    "source": "Email",
+    "status": "Done"
+  },
+  {
+    "at": "1:30 pm",
+    "who": "Meera",
+    "text": "Approved the banner sizes",
+    "source": "Slack",
+    "status": "Done"
+  },
+  {
+    "at": "11:20 am",
+    "who": "Ravi",
+    "text": "Flagged the payment page error",
+    "source": "Slack",
+    "status": "Stuck"
+  },
+  {
+    "at": "10:05 am",
+    "who": "Isha",
+    "text": "Replied to the printing vendor",
+    "source": "Email",
+    "status": "Done"
+  },
+  {
+    "at": "9:10 am",
+    "who": "Ravi",
+    "text": "Closed the login timeout ticket",
+    "source": "Jira",
+    "status": "Done"
+  }
+]
