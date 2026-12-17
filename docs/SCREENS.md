@@ -141,7 +141,7 @@ The pictures are in `docs/design/`. This file says how each screen behaves.
 ## The AI summary
 
 - The app counts. The AI only writes. `lib/rules.ts` works out the facts, such as done, stuck, why, and new tasks, and sends only those facts to the AI.
-- The call happens on the server in `app/api/summary/route.ts`, using the key in `GEMINI_API_KEY` and the model in `GEMINI_MODEL`.
+- The call happens on the server in `app/api/summary/route.ts`, using Groq, with the key in `GROQ_API_KEY` and the model in `GROQ_MODEL`. Both live only in `.env.local`.
 - Ask for exactly 3 short sentences in plain English, using only the facts given.
 - Save the result in the browser. Don't call the AI again on every page load, only the first time and on "Write it again".
 - Give up after 10 seconds. If there is no key, no answer or a wrong answer, show the summary written by `lib/rules.ts` and label it "Basic summary. AI isn't available right now."

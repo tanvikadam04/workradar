@@ -10,7 +10,8 @@ import {
   activityStatusClass,
   attentionItems,
   barKind,
-  basicSummary,
+  summaryLabel,
+  summaryLines,
   dayCards,
   doneOfText,
   findTask,
@@ -25,7 +26,16 @@ import {
   type BarKind,
   type Task,
 } from "@/lib/rules";
-import { actions, PEOPLE, SYNC, taskActions, useStore, type UndoTicket } from "@/lib/store";
+import {
+  actions,
+  PEOPLE,
+  summaryActions,
+  SYNC,
+  taskActions,
+  useStore,
+  useSummaryWriting,
+  type UndoTicket,
+} from "@/lib/store";
 
 /** A task just marked done or kept open here. Its row stays in place with Undo until the user leaves. */
 type Recent = { message: string; ticket: UndoTicket; canComment: boolean };
@@ -50,9 +60,15 @@ export default function Today() {
     focusId.current = null;
   });
 
+  // Write the summary once, after the page has opened. A saved one is reused.
+  useEffect(() => {
+    summaryActions.writeIfMissing();
+  }, []);
+
   const people = PEOPLE.map((p) => p.name);
   const days = dayCards(state.tasks);
-  const summary = basicSummary(state.tasks, state.newTasks);
+  const writing = useSummaryWriting();
+  const summary = summaryLines(state.summary, state.tasks, state.newTasks);
   const attention = attentionItems(state.tasks, state.newTasks, Object.keys(recent));
   const stuck = stuckTasks(state.tasks);
   const topWork = topWorkByMember(state.tasks, people);
@@ -171,7 +187,9 @@ export default function Today() {
               <h2 id="summary-heading" className={cardTitle}>
                 Summary
               </h2>
-              <span className="text-sm text-quiet">Basic summary</span>
+              <span className="text-sm text-quiet" role="status">
+                {summaryLabel(state.summary, writing)}
+              </span>
             </div>
             <ul className="mt-2 list-disc pl-5">
               {summary.map((line) => (

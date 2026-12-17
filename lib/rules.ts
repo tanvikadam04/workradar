@@ -758,3 +758,212 @@ export function searchTaskDetails(task: Task): string {
     .filter(Boolean)
     .join(", ");
 }
+
+// ---------- Summary screen ----------
+
+/** "Wed 16" */
+export function shortDay(iso: string): string {
+  return formatDay(iso).split(" ").slice(0, 2).join(" ");
+}
+
+/** How many steps a task is from the start of its chain (0 for the start itself). */
+function chainDepth(tasks: Task[], task: Task): number {
+  let depth = 0;
+  let current = task;
+  const seen = new Set<string>([task.id]);
+  while (current.blockedByTaskId) {
+    const next = tasks.find((t) => t.id === current.blockedByTaskId);
+    if (!next || seen.has(next.id)) break;
+    seen.add(next.id);
+    current = next;
+    depth++;
+  }
+  return depth;
+}
+
+export type ProblemRow = {
+  /** The task at the start of the chain. */
+  root: Task;
+  /** "Payment provider hasn't replied", or the task's title when no problem was written down. */
+  problem: string;
+  /** The people whose stuck tasks this problem holds up, in chain order. */
+  people: string[];
+  /** "Today, 11:20 am" or "Mon 14 Dec". */
+  since: string;
+  nextStep: string;
+  /** Someone outside the team at the very start, such as "Payment provider". */
+  outside: string | null;
+  /** Who waits for whom: the start of the chain first. */
+  chain: Task[];
+};
+
+/**
+ * "What is stuck": one row per problem, not per task.
+ * The problem holding up the most people comes first, then the one with the most tasks.
+ */
+export function problemRows(tasks: Task[]): ProblemRow[] {
+  return stuckProblems(tasks)
+    .map(({ root, tasks: stuck }) => {
+      const chain = [root, ...stuck.filter((t) => t.id !== root.id)].sort(
+        (a, b) => chainDepth(tasks, a) - chainDepth(tasks, b),
+      );
+      const people = [...new Set(chain.filter((t) => stuck.includes(t)).map((t) => t.owner))];
+      return {
+        root,
+        problem: root.problem ?? root.title,
+        people,
+        since: root.stuckSince ?? stuck[0].stuckSince ?? "Not known",
+        nextStep: root.nextStep ?? "No next step yet",
+        outside: root.outsideParty,
+        chain,
+      };
+    })
+    // stuckProblems already puts the problem with the most tasks first; this keeps that order for ties.
+    .sort((a, b) => b.people.length - a.people.length);
+}
+
+/** "2 people" */
+export function peopleText(count: number): string {
+  return `${count} ${count === 1 ? "person" : "people"}`;
+}
+
+/** "2 problems, 3 tasks." */
+export function problemCountText(tasks: Task[]): string {
+  const problems = stuckProblems(tasks).length;
+  return `${plural(problems, "problem")}, ${plural(stuckTasks(tasks).length, "task")}.`;
+}
+
+/** "Waiting for the payment provider's reply", shown in each step of a chain. */
+export function chainStepText(task: Task): string {
+  if (task.status === "Need help") return waitingForText(task);
+  return task.waitingFor ? `Waiting for ${midSentence(task.waitingFor)}` : "Hasn't said what is holding this up";
+}
+
+/** The note for one member in "Today by member": about their most pressing open task today. */
+function memberNote(open: Task | undefined): string {
+  if (!open) return "Nothing open today";
+  if (isStuck(open)) return chainStepText(open);
+  if (open.maybeDone) return `"${open.title}" may be done, please confirm`;
+  return `"${open.title}" is ${open.status.toLowerCase()}`;
+}
+
+/** "Today by member": how many of each member's tasks due today are done, and a short note. */
+export function todayByMember(
+  tasks: Task[],
+  people: string[],
+): { member: string; done: string; note: string }[] {
+  return topWorkByMember(tasks, people).map((group) => {
+    const done = group.tasks.filter((t) => t.status === "Done").length;
+    return {
+      member: group.member,
+      done: `${done} of ${group.tasks.length}`,
+      note: memberNote(group.tasks.find((t) => t.status !== "Done")),
+    };
+  });
+}
+
+/** "New tasks to sort": how many new tasks have each suggested label. */
+export function newTasksByLabel(newTasks: NewTask[]): { label: Label; count: number }[] {
+  return LABELS.map((label) => ({
+    label,
+    count: newTasks.filter((n) => n.suggested.label === label).length,
+  }));
+}
+
+/** "Coming up this week": the days after today, how many tasks each has, and its main work. */
+export function comingUp(tasks: Task[]): { day: string; count: number; main: string }[] {
+  return WEEK.filter((day) => day > TODAY).map((day) => {
+    const due = tasks.filter((t) => t.due === day);
+    const main = sortTasks(due.filter((t) => t.status !== "Done"))
+      .slice(0, 3)
+      .map((t) => t.title)
+      .join(", ");
+    return { day, count: due.length, main: main || "Nothing open" };
+  });
+}
+
+// ---------- The AI summary ----------
+
+/** How the summary was written: by the AI, or by these rules when the AI isn't available. */
+export type SavedSummary = { kind: "ai"; lines: string[]; at: string } | { kind: "basic" };
+
+/** Limits on what the browser may send to the server, so a request stays small. */
+export const SUMMARY_LIMITS = { maxFacts: 12, maxFactLength: 300, maxBodyLength: 5000 } as const;
+
+/**
+ * The facts the AI may use. The app counts; the AI only writes.
+ * Only these sentences are sent, never the tasks themselves.
+ */
+export function summaryFacts(tasks: Task[], newTasks: NewTask[]): string[] {
+  const facts: string[] = [];
+  const today = tasksDueToday(tasks);
+  const done = today.filter((t) => t.status === "Done").length;
+  facts.push(`${done} of ${plural(today.length, "task")} due today are done.`);
+
+  const rows = problemRows(tasks);
+  const stuck = stuckTasks(tasks).length;
+  facts.push(
+    stuck === 0
+      ? "Nothing is stuck."
+      : `${plural(stuck, "task")} ${stuck === 1 ? "is" : "are"} stuck, because of ${plural(rows.length, "problem")}.`,
+  );
+  for (const row of rows) {
+    facts.push(
+      `Stuck problem: ${row.problem}. It holds up ${row.people.join(" and ")}. Next step: ${row.nextStep}.`,
+    );
+  }
+
+  for (const t of tasks.filter((t) => isOpen(t) && t.maybeDone)) {
+    facts.push(`A message from ${t.maybeDone!.by} suggests "${t.title}" may be done, but no one has confirmed it.`);
+  }
+
+  const requests = newTasks.filter((n) => n.kind === "Request").length;
+  facts.push(
+    newTasks.length === 0
+      ? "All new tasks are sorted."
+      : `${plural(newTasks.length, "new task")} wait to be sorted: ${plural(requests, "request")} and ${plural(newTasks.length - requests, "promise")}.`,
+  );
+
+  const next = comingUp(tasks)[0];
+  if (next) facts.push(`Tomorrow, ${formatLongDay(next.day)}, has ${plural(next.count, "task")} planned.`);
+
+  return facts.slice(0, SUMMARY_LIMITS.maxFacts).map((f) => f.slice(0, SUMMARY_LIMITS.maxFactLength));
+}
+
+/**
+ * Check what the AI wrote. Returns exactly 3 clean sentences, or `null` if the answer is wrong,
+ * so the basic summary is shown instead.
+ */
+export function parseAiSummary(text: unknown): string[] | null {
+  if (typeof text !== "string") return null;
+  const clean = text.replace(/\*\*|__|`/g, "").trim();
+  let lines = clean
+    .split("\n")
+    .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
+    .filter(Boolean);
+  if (lines.length === 1) lines = lines[0].split(/(?<=[.!?])\s+/);
+  const ok =
+    lines.length === 3 &&
+    lines.every((line) => line.length >= 10 && line.length <= 220 && /[.!?]$/.test(line));
+  return ok ? lines : null;
+}
+
+/** The small line under the Summary heading. */
+export function summaryNote(saved: SavedSummary | null, writing: boolean, newTasks: NewTask[]): string {
+  const day = formatTodayLine(TODAY);
+  if (writing) return `${day}. Writing the summary…`;
+  if (saved?.kind === "ai")
+    return `${day}. Written by AI at ${saved.at} from this week's tasks and ${plural(newTasks.length, "new message")}.`;
+  return `${day}. Basic summary. AI isn't available right now.`;
+}
+
+/** The small label beside the summary on Today. A basic summary is never labelled "Written by AI". */
+export function summaryLabel(saved: SavedSummary | null, writing: boolean): string {
+  if (writing) return "Writing the summary…";
+  return saved?.kind === "ai" ? "Written by AI" : "Basic summary. AI isn't available right now.";
+}
+
+/** The 3 lines to show: the AI's when it wrote them, otherwise the basic summary from today's data. */
+export function summaryLines(saved: SavedSummary | null, tasks: Task[], newTasks: NewTask[]): string[] {
+  return saved?.kind === "ai" ? saved.lines : basicSummary(tasks, newTasks);
+}

@@ -9,13 +9,14 @@ import newTasksData from "@/data/new-tasks.json";
 import peopleData from "@/data/people.json";
 import activityData from "@/data/activity.json";
 import syncData from "@/data/sync.json";
-import { canDeleteComment, formatDay, isStuck, TOMORROW } from "@/lib/rules";
+import { canDeleteComment, formatDay, isStuck, summaryFacts, TOMORROW } from "@/lib/rules";
 import type {
   ActivityLine,
   Label,
   NewTask,
   Person,
   Release,
+  SavedSummary,
   Status,
   Task,
   TaskType,
@@ -31,6 +32,8 @@ export type State = {
   viewer: Viewer;
   /** Demo switches from the footer "Show an error" link: the two banners on Today. */
   demo: { slackDown: boolean; summaryFailed: boolean };
+  /** The saved summary. `null` until it has been written once. */
+  summary: SavedSummary | null;
 };
 
 export const PEOPLE = peopleData as Person[];
@@ -48,6 +51,7 @@ function freshState(): State {
     activity: activityData as ActivityLine[],
     viewer: "Neha",
     demo: { slackDown: false, summaryFailed: false },
+    summary: null,
   });
 }
 
@@ -373,6 +377,8 @@ export const actions = {
   /** Put all sample data back as it was, but keep the current person. */
   resetData() {
     setState((s) => ({ ...freshState(), viewer: s.viewer }));
+    // Fresh data has no summary yet, so write one for it.
+    void writeSummary();
   },
   /** Footer link "Show an empty screen": as if every new task had been sorted. Reset brings them back. */
   showEmpty() {
@@ -387,6 +393,82 @@ export const actions = {
     setState((s) => ({ ...s, demo: { ...s.demo, [which]: false } }));
   },
 };
+
+// ---------- The AI summary ----------
+
+/** True while the AI is writing. Not saved: a reload starts fresh. */
+let writing = false;
+const writingListeners = new Set<() => void>();
+
+function setWriting(value: boolean) {
+  writing = value;
+  writingListeners.forEach((listener) => listener());
+}
+
+/** "4:40 pm", the time the summary was written. Only a label, never used to decide what is due. */
+function timeNow(): string {
+  const now = new Date();
+  const hour = now.getHours() % 12 || 12;
+  const minute = String(now.getMinutes()).padStart(2, "0");
+  return `${hour}:${minute} ${now.getHours() < 12 ? "am" : "pm"}`;
+}
+
+/** Ask the server for an AI summary. Anything wrong means the basic summary is shown. */
+async function writeSummary() {
+  if (writing) return;
+  setWriting(true);
+  let lines: string[] | null = null;
+  try {
+    const response = await fetch("/api/summary", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ facts: summaryFacts(state.tasks, state.newTasks) }),
+      // The server gives up after 10 seconds. This waits a little longer, just in case.
+      signal: AbortSignal.timeout(12_000),
+    });
+    const data = (await response.json()) as { lines?: unknown };
+    if (
+      Array.isArray(data.lines) &&
+      data.lines.length === 3 &&
+      data.lines.every((line) => typeof line === "string")
+    ) {
+      lines = data.lines;
+    }
+  } catch {
+    // No answer: the basic summary is shown.
+  }
+  setState((s) => ({
+    ...s,
+    summary: lines ? { kind: "ai", lines, at: timeNow() } : { kind: "basic" },
+  }));
+  setWriting(false);
+}
+
+export const summaryActions = {
+  /** Write the summary only if it has never been written. Call after the page has opened. */
+  writeIfMissing() {
+    loadSaved();
+    if (state.summary === null) void writeSummary();
+  },
+  /** "Write it again": always ask the AI for a new one. */
+  writeAgain() {
+    void writeSummary();
+  },
+};
+
+/** True while the AI is writing the summary. */
+export function useSummaryWriting(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      writingListeners.add(listener);
+      return () => {
+        writingListeners.delete(listener);
+      };
+    },
+    () => writing,
+    () => false,
+  );
+}
 
 /** Use in any client component: `const state = useStore();` */
 export function useStore(): State {
