@@ -4,17 +4,24 @@ import { useState } from "react";
 import { toolInSentence, type Tool } from "@/lib/rules";
 
 /** "Open in Slack" and similar. The demo isn't connected, so it shows a small message instead. */
-export default function OpenInTool({ tool }: { tool: Tool }) {
+export default function OpenInTool({
+  tool,
+  look = "link",
+}: {
+  tool: Tool;
+  /** "link" in table rows, "button" at the top of the task details screen. */
+  look?: "link" | "button";
+}) {
   const [showNote, setShowNote] = useState(false);
   const name = toolInSentence(tool);
+  const style =
+    look === "button"
+      ? "inline-flex min-h-11 items-center gap-2 rounded-field border border-field bg-card px-5 font-semibold hover:border-brand"
+      : "inline-flex min-h-11 items-center gap-1 text-brand underline underline-offset-2 hover:text-ink";
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setShowNote(true)}
-        className="inline-flex min-h-11 items-center gap-1 text-brand underline underline-offset-2 hover:text-ink"
-      >
+      <button type="button" onClick={() => setShowNote(true)} className={style}>
         Open in {name}
         <svg
           aria-hidden="true"

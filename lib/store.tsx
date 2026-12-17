@@ -8,8 +8,17 @@ import tasksData from "@/data/tasks.json";
 import newTasksData from "@/data/new-tasks.json";
 import peopleData from "@/data/people.json";
 import activityData from "@/data/activity.json";
-import { formatDay, TOMORROW } from "@/lib/rules";
-import type { ActivityLine, NewTask, Person, Task } from "@/lib/rules";
+import { canDeleteComment, formatDay, isStuck, TOMORROW } from "@/lib/rules";
+import type {
+  ActivityLine,
+  Label,
+  NewTask,
+  Person,
+  Release,
+  Status,
+  Task,
+  TaskType,
+} from "@/lib/rules";
 
 export type Viewer = "Neha" | "Ravi";
 
@@ -87,24 +96,42 @@ function getServerSnapshot() {
 
 // ---------- Changes to tasks ----------
 
-/** What Undo needs: the task as it was, and the line added to "What happened today". */
-export type UndoTicket = { before: Task; activityId: string };
+/**
+ * What Undo needs: how to reverse only this one change, and the lines it added
+ * to the task's history and to "What happened today". Anything changed later,
+ * such as a new comment, is kept.
+ */
+export type UndoTicket = {
+  taskId: string;
+  revert: (current: Task) => Partial<Task>;
+  historyId: string;
+  activityId: string;
+};
 
 let nextId = 0;
 
 /**
  * Change one task. Adds a line to its history and to "What happened today",
  * both with the time "Just now". Returns what Undo needs.
+ * By default Undo puts back the old values of the fields that changed;
+ * pass `revert` to undo in another way.
  */
 function changeTask(
   id: string,
   change: (task: Task) => Partial<Task>,
   describe: (task: Task, who: string) => { history: string; activity: string; status: string },
+  revert?: (current: Task) => Partial<Task>,
 ): UndoTicket | null {
   const before = state.tasks.find((t) => t.id === id);
   if (!before) return null;
+  const patch = change(before);
   // Only used to tell lines apart, never to decide what is due.
-  const activityId = `change-${Date.now()}-${nextId++}`;
+  const stamp = `${Date.now()}-${nextId++}`;
+  const activityId = `change-${stamp}`;
+  const historyId = `history-${stamp}`;
+  const oldValues = Object.fromEntries(
+    Object.keys(patch).map((key) => [key, before[key as keyof Task]]),
+  ) as Partial<Task>;
 
   setState((s) => {
     const who = s.viewer;
@@ -115,8 +142,8 @@ function changeTask(
         t.id === id
           ? {
               ...t,
-              ...change(t),
-              history: [{ at: "Just now", text: words.history }, ...t.history],
+              ...patch,
+              history: [{ id: historyId, at: "Just now", text: words.history }, ...t.history],
             }
           : t,
       ),
@@ -133,14 +160,14 @@ function changeTask(
       ],
     };
   });
-  return { before, activityId };
+  return { taskId: id, revert: revert ?? (() => oldValues), historyId, activityId };
 }
 
 export const taskActions = {
   markDone(id: string) {
     return changeTask(
       id,
-      () => ({ status: "Done", statusFrom: state.viewer, snoozedUntil: null }),
+      () => ({ status: "Done", statusFrom: state.viewer, statusAt: "Just now", snoozedUntil: null }),
       (t, who) => ({
         history: `${who} marked it done`,
         activity: `Marked "${t.title}" done`,
@@ -198,11 +225,108 @@ export const taskActions = {
     );
   },
 
-  /** Put the task back as it was and remove its line from "What happened today". */
+  /** The latest status wins. A newly stuck task starts its "stuck since" clock now. */
+  setStatus(id: string, status: Status) {
+    return changeTask(
+      id,
+      (t) => ({
+        status,
+        statusFrom: state.viewer,
+        statusAt: "Just now",
+        stuckSince: isStuck({ ...t, status }) ? (isStuck(t) ? t.stuckSince : "Just now") : null,
+      }),
+      (t, who) => ({
+        history: `${who} changed the status from ${t.status} to ${status}`,
+        activity: `Set "${t.title}" to ${status}`,
+        status,
+      }),
+    );
+  },
+
+  setLabel(id: string, label: Label) {
+    return changeTask(
+      id,
+      () => ({ label }),
+      (t, who) => ({
+        history: `${who} changed the label from ${t.label} to ${label}`,
+        activity: `Labelled "${t.title}" ${label}`,
+        status: t.status,
+      }),
+    );
+  },
+
+  setType(id: string, type: TaskType) {
+    return changeTask(
+      id,
+      () => ({ type }),
+      (t, who) => ({
+        history: `${who} changed the type from ${t.type} to ${type}`,
+        activity: `Changed the type of "${t.title}" to ${type}`,
+        status: t.status,
+      }),
+    );
+  },
+
+  setRelease(id: string, release: Release | null) {
+    const name = release ?? "None";
+    return changeTask(
+      id,
+      () => ({ release }),
+      (t, who) => ({
+        history: `${who} changed the release from ${t.release ?? "None"} to ${name}`,
+        activity: `Changed the release of "${t.title}" to ${name}`,
+        status: t.status,
+      }),
+    );
+  },
+
+  addComment(id: string, text: string) {
+    return changeTask(
+      id,
+      (t) => ({ comments: [...t.comments, { by: state.viewer, at: "Just now", text }] }),
+      (t, who) => ({
+        history: `${who} added a comment`,
+        activity: `Commented on "${t.title}"`,
+        status: t.status,
+      }),
+    );
+  },
+
+  /** Only the person who wrote a comment can delete it. The history line leaves out the words. */
+  deleteComment(id: string, index: number) {
+    const task = state.tasks.find((t) => t.id === id);
+    const comment = task?.comments[index];
+    if (!comment || !canDeleteComment(comment, state.viewer)) return null;
+    return changeTask(
+      id,
+      (t) => ({ comments: t.comments.filter((_, i) => i !== index) }),
+      (t, who) => ({
+        history: `${who} deleted a comment`,
+        activity: `Deleted a comment on "${t.title}"`,
+        status: t.status,
+      }),
+      // Undo puts the comment back in its place and keeps any comments added since.
+      (current) => {
+        const comments = [...current.comments];
+        comments.splice(Math.min(index, comments.length), 0, comment);
+        return { comments };
+      },
+    );
+  },
+
+  /** Reverse one change, and remove the lines it added to the history and "What happened today". */
   undo(ticket: UndoTicket) {
     setState((s) => ({
       ...s,
-      tasks: s.tasks.map((t) => (t.id === ticket.before.id ? ticket.before : t)),
+      tasks: s.tasks.map((t) =>
+        t.id === ticket.taskId
+          ? {
+              ...t,
+              ...ticket.revert(t),
+              history: t.history.filter((line) => line.id !== ticket.historyId),
+            }
+          : t,
+      ),
       activity: s.activity.filter((line) => line.id !== ticket.activityId),
     }));
   },

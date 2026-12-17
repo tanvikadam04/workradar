@@ -1,13 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
+import Conversation, { commentBoxId } from "@/components/Conversation";
 import OpenInTool from "@/components/OpenInTool";
 import PageTitle from "@/components/PageTitle";
 import { LabelPill, StatusPill } from "@/components/Pills";
 import DatePicker from "@/components/pickers/DatePicker";
 import OwnerPicker from "@/components/pickers/OwnerPicker";
 import {
+  countComments,
   countOpen,
   feedGroups,
   formatDay,
@@ -35,6 +38,8 @@ export default function PriorityFeed() {
   const [tool, setTool] = useState<ToolFilter>("All");
   const [recent, setRecent] = useState<Record<string, Recent>>({});
   const [announcement, setAnnouncement] = useState("");
+  // Tasks whose conversation is open under their row.
+  const [openComments, setOpenComments] = useState<string[]>([]);
   // After a change, move the keyboard to the button that replaced the one pressed.
   const focusId = useRef<string | null>(null);
 
@@ -85,6 +90,18 @@ export default function PriorityFeed() {
     taskActions.bringBack(task.id);
     setAnnouncement(`${task.title} is back in the ${task.label} group.`);
     setFocusId(`done-${task.id}`);
+  }
+
+  function toggleComments(task: Task) {
+    setOpenComments((ids) =>
+      ids.includes(task.id) ? ids.filter((id) => id !== task.id) : [...ids, task.id],
+    );
+  }
+
+  /** "Add a comment" beside Undo: open the conversation and move the keyboard into its box. */
+  function addComment(task: Task) {
+    setOpenComments((ids) => (ids.includes(task.id) ? ids : [...ids, task.id]));
+    setFocusId(commentBoxId(task.id));
   }
 
   const toolName = tool === "All" ? "" : ` from ${tool}`;
@@ -152,6 +169,9 @@ export default function PriorityFeed() {
                     onDone={() => markDone(task)}
                     onSnooze={() => snooze(task)}
                     onUndo={() => undo(task)}
+                    onAddComment={() => addComment(task)}
+                    commentsOpen={openComments.includes(task.id)}
+                    onToggleComments={() => toggleComments(task)}
                   />
                 ))}
               </TaskTable>
@@ -178,6 +198,8 @@ export default function PriorityFeed() {
                   task={task}
                   viewer={state.viewer}
                   onBringBack={() => bringBack(task)}
+                  commentsOpen={openComments.includes(task.id)}
+                  onToggleComments={() => toggleComments(task)}
                 />
               ))}
             </TaskTable>
@@ -247,6 +269,9 @@ function TaskRow({
   onSnooze,
   onUndo,
   onBringBack,
+  onAddComment,
+  commentsOpen,
+  onToggleComments,
 }: {
   task: Task;
   viewer: string;
@@ -255,6 +280,9 @@ function TaskRow({
   onSnooze?: () => void;
   onUndo?: () => void;
   onBringBack?: () => void;
+  onAddComment?: () => void;
+  commentsOpen: boolean;
+  onToggleComments: () => void;
 }) {
   // Rows that were just changed, or are snoozed, show owner and date as plain text.
   const editable = !recent && !onBringBack;
@@ -262,18 +290,41 @@ function TaskRow({
   const phoneLabel = "mb-1 block text-sm font-semibold text-quiet lg:hidden";
   const button =
     "min-h-11 rounded-field border bg-card px-3.5 font-semibold whitespace-nowrap";
+  const commentCount = countComments(task);
+  const conversationId = `conversation-${task.id}`;
 
   return (
+    <>
     <tr
       className={`border-t border-line max-lg:grid max-lg:grid-cols-2 max-lg:gap-3 max-lg:px-5 max-lg:py-4 ${
         recent ? "bg-page/60" : ""
       }`}
     >
       <td className={`${cell} pl-6 max-lg:col-span-2 max-lg:pl-0`}>
-        <p className={`font-semibold ${recent ? "text-quiet" : ""}`}>{task.title}</p>
+        <p className={`font-semibold ${recent ? "text-quiet" : ""}`}>
+          <Link
+            href={`/task/${task.id}`}
+            className="underline-offset-2 hover:text-brand hover:underline focus-visible:underline"
+          >
+            {task.title}
+          </Link>
+        </p>
         <p className="flex flex-wrap items-center gap-x-3 text-sm text-quiet">
           <span>{typeAndRelease(task)}</span>
           <OpenInTool tool={task.source} />
+          <button
+            type="button"
+            onClick={onToggleComments}
+            aria-expanded={commentsOpen}
+            aria-controls={conversationId}
+            aria-label={`Comments on "${task.title}": ${commentCount}`}
+            className="inline-flex min-h-11 items-center gap-1.5 text-brand underline underline-offset-2 hover:text-ink"
+          >
+            Comments
+            <span className="rounded-full bg-page px-2 py-0.5 text-xs font-semibold text-ink no-underline">
+              {commentCount}
+            </span>
+          </button>
         </p>
       </td>
 
@@ -331,6 +382,14 @@ function TaskRow({
             >
               Undo
             </button>
+            <button
+              type="button"
+              onClick={onAddComment}
+              aria-label={`Add a comment to "${task.title}"`}
+              className={`${button} border-field hover:border-brand`}
+            >
+              Add a comment
+            </button>
           </span>
         ) : onBringBack ? (
           <button
@@ -364,5 +423,17 @@ function TaskRow({
         )}
       </td>
     </tr>
+
+    {/* The conversation opens under the row. */}
+    {commentsOpen && (
+      <tr id={conversationId} className="max-lg:block">
+        <td colSpan={5} className="px-6 pb-4 max-lg:block max-lg:px-5">
+          <div className="rounded-field border border-line bg-card">
+            <Conversation task={task} viewer={viewer} compact />
+          </div>
+        </td>
+      </tr>
+    )}
+    </>
   );
 }

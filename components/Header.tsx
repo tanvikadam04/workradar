@@ -32,6 +32,8 @@ export default function Header() {
 
   function isActive(href: string) {
     if (href.includes("#")) return false;
+    // Task details is opened from the priority feed, so the feed stays highlighted.
+    if (href === "/feed" && pathname.startsWith("/task/")) return true;
     return href === "/" ? pathname === "/" : pathname.startsWith(href);
   }
 

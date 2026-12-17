@@ -49,6 +49,9 @@ The pictures are in `docs/design/`. This file says how each screen behaves.
 8. **Undo:** after Mark done, Snooze, Add or Remove, the row stays in place, says what happened and offers Undo until the user leaves the screen.
 9. **Every change adds a line** to "What happened today" and to the task's history, with the time "Just now".
 10. **The dates** are fixed. Today is Tuesday 15 December 2026.
+11. **Comments are one shared part,** the same on every screen that shows them: the priority feed and task details now, Today and My tasks later. In the priority feed, each row has a "Comments" button with the number of comments. It opens the conversation under that row, with a box to add one. Everywhere, comments show newest first, and the "Add a comment" box sits above the list, so a new comment appears right below it.
+12. **A comment after Mark done or Snooze:** beside Undo, an optional "Add a comment" button opens the same conversation. A comment is never required. Undo brings the task back but keeps the comment.
+13. **Deleting a comment:** people can delete only their own comments, so Neha can't delete Ravi's. After deleting, the comment's place says "Comment deleted" with Undo. Undo puts the comment back in its correct place. The task's history gets a line such as "Neha deleted a comment", without the deleted words.
 
 ## Shared parts
 

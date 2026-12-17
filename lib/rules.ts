@@ -82,7 +82,8 @@ export type Tool = (typeof TOOLS)[number];
 // ---------- Shapes of the sample data in data/*.json ----------
 
 export type Comment = { by: string; at: string; text: string };
-export type HistoryLine = { at: string; text: string };
+/** Only lines added in the app have an id, so Undo can remove them. */
+export type HistoryLine = { id?: string; at: string; text: string };
 
 export type Task = {
   id: string;
@@ -97,6 +98,8 @@ export type Task = {
   release: Release | null;
   status: Status;
   statusFrom: string | null;
+  /** "Just now" when someone set the status in WorkRadar. Not in the sample data. */
+  statusAt?: string;
   support: boolean;
   snoozedUntil: string | null;
   waitingFor: string | null;
@@ -352,4 +355,86 @@ export function snoozedTasks(tasks: Task[], tool: ToolFilter, skipIds: string[] 
         isSnoozed(t) && t.status !== "Done" && matchesTool(t, tool) && !skipIds.includes(t.id),
     ),
   );
+}
+
+// ---------- Task details ----------
+
+/** The task with this id, or `undefined` if there is none. */
+export function findTask(tasks: Task[], id: string): Task | undefined {
+  return tasks.find((t) => t.id === id);
+}
+
+/** Tasks that aren't done and can't go on until this one is finished. */
+export function tasksWaitingOn(tasks: Task[], id: string): Task[] {
+  return sortTasks(tasks.filter((t) => t.blockedByTaskId === id && t.status !== "Done"));
+}
+
+/** "Stuck since 11:20 am", "Stuck since Mon 14 Dec" or just "Stuck". */
+export function stuckSinceText(task: Task): string {
+  const word = task.status === "Stuck" ? "Stuck" : task.status;
+  if (!task.stuckSince) return word;
+  const since = task.stuckSince.replace(/^Today, /, "");
+  return `${word} since ${since === "Just now" ? "just now" : since}`;
+}
+
+/** Start a phrase like "The client's approval" in lower case, so it reads well mid-sentence. */
+function midSentence(text: string): string {
+  return text.replace(/^The /, "the ");
+}
+
+/** "Ravi is waiting for the payment provider's reply." */
+export function waitingText(task: Task): string {
+  if (task.status === "Need help") {
+    return task.waitingFor
+      ? `${task.owner} needs help with ${midSentence(task.waitingFor)}.`
+      : `${task.owner} needs help but hasn't said with what yet.`;
+  }
+  return task.waitingFor
+    ? `${task.owner} is waiting for ${midSentence(task.waitingFor)}.`
+    : `${task.owner} hasn't said what is holding this up yet.`;
+}
+
+/** The small line under the fields: who set the status, and why it's set here. */
+export function statusNote(task: Task, viewer: string): string {
+  const from = task.statusFrom;
+  const fromTool = from !== null && (TOOLS as readonly string[]).includes(from);
+  const who = from === viewer ? "You" : from;
+  let when = "";
+  if (task.statusAt === "Just now") when = " just now";
+  else if (task.stuckSince && isStuck(task) && !fromTool) {
+    const since = task.stuckSince.replace(/^Today, /, "");
+    when = since.includes(":") ? ` at ${since}` : ` on ${since}`;
+  }
+  const first = from ? `${who} set the status to ${task.status}${when}.` : "No one has set a status yet.";
+
+  const second =
+    task.source === "Slack" || task.source === "Email"
+      ? `${task.source === "Slack" ? "Slack messages have" : "Emails have"} no status, so the owner sets it here.`
+      : `The latest update wins, from ${task.source} or from a person here.`;
+  return `${first} ${second}`;
+}
+
+/** Shown after the due date moves: `Aman's task "Test the checkout flow" waits for this one, …` */
+export function dateMoveWarning(waiting: Task): string {
+  return `${waiting.owner}'s task "${waiting.title}" waits for this one, so it may need a new date too.`;
+}
+
+// ---------- Comments ----------
+
+/** How many comments a task has, for the "Comments" button. */
+export function countComments(task: Task): number {
+  return task.comments.length;
+}
+
+/** People can delete only their own comments. */
+export function canDeleteComment(comment: Comment, viewer: string): boolean {
+  return comment.by === viewer;
+}
+
+/**
+ * Comments are saved in the order they were written. Screens show them newest first:
+ * this turns a list in saved order around, without changing the saved list.
+ */
+export function newestFirst<T>(items: T[]): T[] {
+  return [...items].reverse();
 }
