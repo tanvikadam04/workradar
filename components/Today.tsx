@@ -191,7 +191,7 @@ export default function Today() {
                         task && remember(task, taskActions.markDone(task.id), "Marked done.", true)
                       }
                       onNotYet={() =>
-                        task && remember(task, taskActions.notDoneYet(task.id), "Kept open.", false)
+                        task && remember(task, taskActions.notDoneYet(task.id), "Kept open.", true)
                       }
                       onUndo={() => task && undo(task)}
                       onAddComment={() => task && addComment(task)}
