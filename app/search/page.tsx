@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import PageTitle from "@/components/PageTitle";
+import Search from "@/components/Search";
 
 export const metadata: Metadata = { title: "Search" };
 
 export default function Page() {
-  return <PageTitle>Search</PageTitle>;
+  return <Search />;
 }

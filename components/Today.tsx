@@ -25,7 +25,7 @@ import {
   type BarKind,
   type Task,
 } from "@/lib/rules";
-import { PEOPLE, taskActions, useStore, type UndoTicket } from "@/lib/store";
+import { actions, PEOPLE, SYNC, taskActions, useStore, type UndoTicket } from "@/lib/store";
 
 /** A task just marked done or kept open here. Its row stays in place with Undo until the user leaves. */
 type Recent = { message: string; ticket: UndoTicket; canComment: boolean };
@@ -84,14 +84,34 @@ export default function Today() {
     focusId.current = commentBoxId(task.id);
   }
 
+  /** "Try again" on an error banner: remove it and keep the keyboard near where it was. */
+  function tryAgain(which: "slackDown" | "summaryFailed", message: string) {
+    actions.tryAgain(which);
+    setAnnouncement(message);
+    focusId.current = "today-date";
+  }
+
   return (
     <>
       <PageTitle>Today</PageTitle>
-      <p className="-mt-5 text-quiet">{formatTodayLine(TODAY)}</p>
+      <p id="today-date" tabIndex={-1} className="-mt-5 text-quiet">
+        {formatTodayLine(TODAY)}
+      </p>
 
       <p role="status" className="sr-only">
         {announcement}
       </p>
+
+      {state.demo.slackDown && (
+        <ErrorBanner
+          id="slack-banner"
+          className="bg-stuck"
+          title="Slack isn't connected right now"
+          text={`The last update was at ${SYNC.slackLastUpdate}. Jira, GitHub and email are up to date.`}
+          buttonClass="border-brand bg-brand text-white hover:bg-ink"
+          onTryAgain={() => tryAgain("slackDown", "Slack is connected again.")}
+        />
+      )}
 
       {/* Five day cards, Monday to Friday */}
       <section aria-labelledby="week-heading" className="mt-8">
@@ -131,33 +151,44 @@ export default function Today() {
         </p>
       </section>
 
-      {/* Summary */}
-      <section
-        aria-labelledby="summary-heading"
-        className={`${card} mt-7 flex flex-col gap-4 px-5 py-5 lg:flex-row lg:items-center lg:justify-between lg:px-6`}
-      >
-        <div>
-          <div className="flex flex-wrap items-baseline gap-x-3">
-            <h2 id="summary-heading" className={cardTitle}>
-              Summary
-            </h2>
-            <span className="text-sm text-quiet">Basic summary</span>
-          </div>
-          <ul className="mt-2 list-disc pl-5">
-            {summary.map((line) => (
-              <li key={line} className="py-0.5">
-                {line}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <Link
-          href="/summary"
-          className={`${button} inline-flex shrink-0 items-center self-start border-field hover:border-brand lg:self-center`}
+      {/* Summary, or a banner when it didn't load */}
+      {state.demo.summaryFailed ? (
+        <ErrorBanner
+          id="summary-banner"
+          className="bg-warn"
+          title="The summary didn't load"
+          text="Your tasks still work, because they don't depend on AI."
+          buttonClass="border-field bg-card hover:border-brand"
+          onTryAgain={() => tryAgain("summaryFailed", "The summary is back.")}
+        />
+      ) : (
+        <section
+          aria-labelledby="summary-heading"
+          className={`${card} mt-7 flex flex-col gap-4 px-5 py-5 lg:flex-row lg:items-center lg:justify-between lg:px-6`}
         >
-          View full summary
-        </Link>
-      </section>
+          <div>
+            <div className="flex flex-wrap items-baseline gap-x-3">
+              <h2 id="summary-heading" className={cardTitle}>
+                Summary
+              </h2>
+              <span className="text-sm text-quiet">Basic summary</span>
+            </div>
+            <ul className="mt-2 list-disc pl-5">
+              {summary.map((line) => (
+                <li key={line} className="py-0.5">
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <Link
+            href="/summary"
+            className={`${button} inline-flex shrink-0 items-center self-start border-field hover:border-brand lg:self-center`}
+          >
+            View full summary
+          </Link>
+        </section>
+      )}
 
       <div className="mt-7 grid items-start gap-7 lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)]">
         {/* Needs your attention */}
@@ -341,6 +372,40 @@ export default function Today() {
         )}
       </section>
     </>
+  );
+}
+
+/** A banner for something that failed, with "Try again". The words say what went wrong, not only the colour. */
+function ErrorBanner({
+  id,
+  className,
+  title,
+  text,
+  buttonClass,
+  onTryAgain,
+}: {
+  id: string;
+  className: string;
+  title: string;
+  text: string;
+  buttonClass: string;
+  onTryAgain: () => void;
+}) {
+  return (
+    <section
+      aria-labelledby={`${id}-title`}
+      className={`mt-7 flex flex-col gap-3 rounded-card px-5 py-5 sm:flex-row sm:items-center sm:justify-between lg:px-6 ${className}`}
+    >
+      <div>
+        <h2 id={`${id}-title`} className="text-lg font-semibold">
+          {title}
+        </h2>
+        <p>{text}</p>
+      </div>
+      <button type="button" onClick={onTryAgain} className={`min-h-11 shrink-0 self-start rounded-field border-2 px-5 font-semibold whitespace-nowrap sm:self-center ${buttonClass}`}>
+        Try again
+      </button>
+    </section>
   );
 }
 

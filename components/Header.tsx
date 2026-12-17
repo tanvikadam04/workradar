@@ -89,7 +89,9 @@ export default function Header() {
             href="/search"
             aria-label="Search"
             aria-current={pathname.startsWith("/search") ? "page" : undefined}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-white"
+            className={`flex h-11 w-11 items-center justify-center rounded-full ${
+              pathname.startsWith("/search") ? "bg-brand text-white" : "text-ink hover:bg-white"
+            }`}
           >
             <svg
               aria-hidden="true"

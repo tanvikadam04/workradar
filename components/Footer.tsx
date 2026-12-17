@@ -1,13 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { actions } from "@/lib/store";
 
 export default function Footer() {
+  const router = useRouter();
   // A short note after a click, so the user knows the link worked.
   const [note, setNote] = useState("");
 
-  const links = [
+  // `goTo` opens the screen that shows the change, so the user sees it straight away.
+  const links: { label: string; run: () => void; note: string; goTo?: string }[] = [
     {
       label: "Reset the data",
       run: actions.resetData,
@@ -16,12 +19,14 @@ export default function Footer() {
     {
       label: "Show an empty screen",
       run: actions.showEmpty,
-      note: "Empty screen is on. Reset the data to turn it off.",
+      note: "All new tasks are sorted. Reset the data to bring them back.",
+      goTo: "/new",
     },
     {
       label: "Show an error",
       run: actions.showError,
-      note: "Error banners are on. Press Try again on them to turn them off.",
+      note: "Two error banners are on Today. Press Try again to remove them.",
+      goTo: "/",
     },
   ];
 
@@ -37,6 +42,7 @@ export default function Footer() {
                 onClick={() => {
                   link.run();
                   setNote(link.note);
+                  if (link.goTo) router.push(link.goTo);
                 }}
                 className="min-h-11 underline underline-offset-2 hover:text-brand"
               >

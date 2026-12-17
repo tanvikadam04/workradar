@@ -675,3 +675,86 @@ export function activityStatusClass(status: string): string {
   if (status === "New") return "bg-urgent/35 text-ink";
   return "bg-canwait text-canwait-ink";
 }
+
+// ---------- Search ----------
+
+export const SEARCH_FILTERS = ["Everything", "Tasks", "Comments"] as const;
+export type SearchFilter = (typeof SEARCH_FILTERS)[number];
+
+/** A comment that was found, with the task it belongs to. */
+export type FoundComment = { task: Task; comment: Comment; index: number };
+
+export type SearchResults = { tasks: Task[]; comments: FoundComment[] };
+
+/** The words to search for, without extra spaces. */
+export function cleanSearch(query: string): string {
+  return query.trim().replace(/\s+/g, " ");
+}
+
+function includesWord(text: string, word: string): boolean {
+  return text.toLowerCase().includes(word.toLowerCase());
+}
+
+/**
+ * Search task titles, messages and owner names, and comments.
+ * Tasks are sorted as everywhere else; comments follow their task's order, newest first.
+ */
+export function searchTasks(tasks: Task[], query: string): SearchResults {
+  const word = cleanSearch(query);
+  if (!word) return { tasks: [], comments: [] };
+  const sorted = sortTasks(tasks);
+  return {
+    tasks: sorted.filter((t) => [t.title, t.message, t.owner].some((s) => includesWord(s, word))),
+    comments: sorted.flatMap((task) =>
+      newestFirst(task.comments.map((comment, index) => ({ task, comment, index }))).filter(
+        (found) => includesWord(found.comment.text, word),
+      ),
+    ),
+  };
+}
+
+/** The number on each filter button: "Everything, 4", "Tasks, 2", "Comments, 2". */
+export function searchCounts(results: SearchResults): Record<SearchFilter, number> {
+  return {
+    Everything: results.tasks.length + results.comments.length,
+    Tasks: results.tasks.length,
+    Comments: results.comments.length,
+  };
+}
+
+/** Should a found task also show its message? Only when the message matches and the title doesn't. */
+export function showMessageInResult(task: Task, query: string): boolean {
+  const word = cleanSearch(query);
+  return word !== "" && !includesWord(task.title, word) && includesWord(task.message, word);
+}
+
+/** Split text into pieces, marking the pieces that match the search, so they can be highlighted. */
+export function highlightParts(text: string, query: string): { text: string; found: boolean }[] {
+  const word = cleanSearch(query).toLowerCase();
+  if (!word) return [{ text, found: false }];
+  const lower = text.toLowerCase();
+  const parts: { text: string; found: boolean }[] = [];
+  let from = 0;
+  let at = lower.indexOf(word);
+  while (at !== -1) {
+    if (at > from) parts.push({ text: text.slice(from, at), found: false });
+    parts.push({ text: text.slice(at, at + word.length), found: true });
+    from = at + word.length;
+    at = lower.indexOf(word, from);
+  }
+  if (from < text.length) parts.push({ text: text.slice(from), found: false });
+  return parts;
+}
+
+/** "due today", "due Wed 16 Dec", or "done" for a finished task. */
+export function dueText(task: Task): string {
+  if (task.status === "Done") return "done";
+  return task.due === TODAY ? "due today" : `due ${formatDay(task.due)}`;
+}
+
+/** The small line under a found task, after the owner's name: "due today, from Slack, v2.1". */
+export function searchTaskDetails(task: Task): string {
+  return [dueText(task), `from ${toolInSentence(task.source)}`, task.release]
+    .filter(Boolean)
+    .join(", ");
+}

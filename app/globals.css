@@ -33,6 +33,10 @@
   --color-done: #ddf3e7;
   --color-done-ink: #0e5a3f;
 
+  /* Found words in search, and the "summary didn't load" banner */
+  --color-highlight: #ffe08a;
+  --color-warn: #fdefc6;
+
   /* Corners */
   --radius-card: 18px;
   --radius-field: 12px;

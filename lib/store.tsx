@@ -8,6 +8,7 @@ import tasksData from "@/data/tasks.json";
 import newTasksData from "@/data/new-tasks.json";
 import peopleData from "@/data/people.json";
 import activityData from "@/data/activity.json";
+import syncData from "@/data/sync.json";
 import { canDeleteComment, formatDay, isStuck, TOMORROW } from "@/lib/rules";
 import type {
   ActivityLine,
@@ -28,11 +29,14 @@ export type State = {
   activity: ActivityLine[];
   /** Who is using the app: Neha (manager) or Ravi (member). */
   viewer: Viewer;
-  /** Demo switches from the footer. */
-  demo: { empty: boolean; error: boolean };
+  /** Demo switches from the footer "Show an error" link: the two banners on Today. */
+  demo: { slackDown: boolean; summaryFailed: boolean };
 };
 
 export const PEOPLE = peopleData as Person[];
+
+/** Fixed times for the demo: when the tools were last checked, and Slack's last update. */
+export const SYNC = syncData as { lastChecked: string; slackLastUpdate: string };
 
 const STORAGE_KEY = "workradar-v1";
 
@@ -43,7 +47,7 @@ function freshState(): State {
     newTasks: newTasksData as NewTask[],
     activity: activityData as ActivityLine[],
     viewer: "Neha",
-    demo: { empty: false, error: false },
+    demo: { slackDown: false, summaryFailed: false },
   });
 }
 
@@ -62,7 +66,12 @@ function loadSaved() {
   loadedFromBrowser = true;
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved) state = { ...freshState(), ...(JSON.parse(saved) as Partial<State>) };
+    if (saved) {
+      const fresh = freshState();
+      const loaded = JSON.parse(saved) as Partial<State>;
+      // Older saved data may miss a demo switch, so fill in any that are missing.
+      state = { ...fresh, ...loaded, demo: { ...fresh.demo, ...loaded.demo } };
+    }
   } catch {
     // Saved data is broken or blocked: keep the fresh sample data.
   }
@@ -365,17 +374,17 @@ export const actions = {
   resetData() {
     setState((s) => ({ ...freshState(), viewer: s.viewer }));
   },
-  /** Footer link "Show an empty screen". */
+  /** Footer link "Show an empty screen": as if every new task had been sorted. Reset brings them back. */
   showEmpty() {
-    setState((s) => ({ ...s, demo: { ...s.demo, empty: true } }));
+    setState((s) => ({ ...s, newTasks: [] }));
   },
-  /** Footer link "Show an error". */
+  /** Footer link "Show an error": Slack is down and the summary didn't load. */
   showError() {
-    setState((s) => ({ ...s, demo: { ...s.demo, error: true } }));
+    setState((s) => ({ ...s, demo: { slackDown: true, summaryFailed: true } }));
   },
-  /** "Try again" on the error banners. */
-  clearError() {
-    setState((s) => ({ ...s, demo: { ...s.demo, error: false } }));
+  /** "Try again" on one of the error banners removes that banner. */
+  tryAgain(which: keyof State["demo"]) {
+    setState((s) => ({ ...s, demo: { ...s.demo, [which]: false } }));
   },
 };
 
