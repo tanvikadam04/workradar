@@ -196,6 +196,9 @@ export default function DatePicker({
               );
             })}
           </div>
+          <p className="mt-2 px-1 text-sm text-quiet">
+            Small text shows how many tasks {owner} has that day.
+          </p>
         </div>
       )}
     </div>
