@@ -112,14 +112,18 @@ let nextId = 0;
 
 /**
  * Change one task. Adds a line to its history and to "What happened today",
- * both with the time "Just now". Returns what Undo needs.
+ * both with the time "Just now". When `activity` is null, only the history gets a line.
+ * Returns what Undo needs.
  * By default Undo puts back the old values of the fields that changed;
  * pass `revert` to undo in another way.
  */
 function changeTask(
   id: string,
   change: (task: Task) => Partial<Task>,
-  describe: (task: Task, who: string) => { history: string; activity: string; status: string },
+  describe: (
+    task: Task,
+    who: string,
+  ) => { history: string; activity: string | null; status: string },
   revert?: (current: Task) => Partial<Task>,
 ): UndoTicket | null {
   const before = state.tasks.find((t) => t.id === id);
@@ -147,17 +151,20 @@ function changeTask(
             }
           : t,
       ),
-      activity: [
-        {
-          id: activityId,
-          at: "Just now",
-          who,
-          text: words.activity,
-          source: "WorkRadar",
-          status: words.status,
-        },
-        ...s.activity,
-      ],
+      activity:
+        words.activity === null
+          ? s.activity
+          : [
+              {
+                id: activityId,
+                at: "Just now",
+                who,
+                text: words.activity,
+                source: "WorkRadar",
+                status: words.status,
+              },
+              ...s.activity,
+            ],
     };
   });
   return { taskId: id, revert: revert ?? (() => oldValues), historyId, activityId };
@@ -300,7 +307,8 @@ export const taskActions = {
       (t, who) => ({
         history: `${who} added a comment`,
         activity: `Commented on "${t.title}"`,
-        status: t.status,
+        // A comment doesn't change the task, so "What happened today" shows no status for it.
+        status: "",
       }),
     );
   },
@@ -315,7 +323,8 @@ export const taskActions = {
       (t) => ({ comments: t.comments.filter((_, i) => i !== index) }),
       (t, who) => ({
         history: `${who} deleted a comment`,
-        activity: `Deleted a comment on "${t.title}"`,
+        // Deleted comments aren't listed in "What happened today", only in the task's history.
+        activity: null,
         status: t.status,
       }),
       // Undo puts the comment back in its place and keeps any comments added since.

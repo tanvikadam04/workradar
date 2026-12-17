@@ -102,7 +102,9 @@ export default function Today() {
           {days.map((day) => (
             <li
               key={day.day}
-              className={`${card} px-5 py-4 ${day.isToday ? "border-2 border-brand" : ""}`}
+              className={`rounded-card bg-card px-5 py-4 ${
+                day.isToday ? "border-2 border-brand" : "border border-line"
+              }`}
             >
               <p className="sr-only">{day.spoken}</p>
               <div aria-hidden="true">
@@ -226,13 +228,13 @@ export default function Today() {
                   const when = stuckWhen(task);
                   return (
                     <tr key={task.id} className="border-t border-line">
-                      <td className="py-4 pl-5 align-middle lg:pl-6">
+                      <td className="px-3 py-4 pl-5 align-middle lg:pl-6">
                         <span className="flex items-center gap-2.5">
                           <Avatar name={task.owner} size={30} />
                           {task.owner}
                         </span>
                       </td>
-                      <td className="py-4 pr-5 align-middle lg:pr-6">
+                      <td className="px-3 py-4 pr-5 align-middle lg:pr-6">
                         <p>{waitingForText(task)}</p>
                         <p className="text-sm text-quiet">
                           <Link
@@ -311,24 +313,26 @@ export default function Today() {
                   key={line.id ?? `${line.at}-${i}`}
                   className="border-t border-line max-md:grid max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-1 max-md:px-5 max-md:py-4"
                 >
-                  <td className="py-4 pl-6 align-middle text-quiet max-md:p-0 md:text-ink">{line.at}</td>
-                  <td className="py-4 align-middle max-md:order-first max-md:p-0">
+                  <td className="px-3 py-4 pl-6 align-middle text-quiet max-md:p-0 md:text-ink">{line.at}</td>
+                  <td className="px-3 py-4 align-middle max-md:order-first max-md:p-0">
                     <span className="flex items-center gap-2.5">
                       <Avatar name={line.who} size={30} />
                       {line.who}
                     </span>
                   </td>
-                  <td className="py-4 align-middle max-md:col-span-2 max-md:p-0">{line.text}</td>
-                  <td className="py-4 align-middle max-md:p-0">
+                  <td className="px-3 py-4 align-middle max-md:col-span-2 max-md:p-0">{line.text}</td>
+                  <td className="px-3 py-4 align-middle max-md:p-0">
                     <span className="sr-only md:hidden">From </span>
                     {line.source}
                   </td>
-                  <td className="py-4 pr-6 align-middle max-md:p-0">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[13px] font-semibold whitespace-nowrap ${activityStatusClass(line.status)}`}
-                    >
-                      {line.status}
-                    </span>
+                  <td className="px-3 py-4 pr-6 align-middle max-md:p-0">
+                    {line.status && (
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[13px] font-semibold whitespace-nowrap ${activityStatusClass(line.status)}`}
+                      >
+                        {line.status}
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}

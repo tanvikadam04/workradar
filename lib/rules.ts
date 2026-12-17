@@ -132,6 +132,7 @@ export type ActivityLine = {
   who: string;
   text: string;
   source: string;
+  /** Empty for comments, which don't change a task's status. */
   status: string;
 };
 
@@ -465,7 +466,7 @@ function plural(count: number, word: string): string {
 
 /**
  * One card per weekday: the bars (done, then stuck, then open) and a short line,
- * such as "All 5 done", "4 of 8 done, 2 stuck", "8 planned" or "6, 1 stuck".
+ * such as "All 5 done", "4 of 8 done, 2 stuck", "8 planned" or "6 planned, 1 stuck".
  * Every task due that day counts, snoozed ones included.
  */
 export function dayCards(tasks: Task[]): {
@@ -488,7 +489,7 @@ export function dayCards(tasks: Task[]): {
     if (total === 0) line = "Nothing planned";
     else if (done === total) line = `All ${total} done`;
     else if (day <= TODAY || done > 0) line = `${done} of ${total} done${stuckPart}`;
-    else line = stuck > 0 ? `${total}${stuckPart}` : `${total} planned`;
+    else line = `${total} planned${stuckPart}`;
 
     const spoken = `${formatLongDay(day)}${day === TODAY ? ", today" : ""}: ${plural(total, "task")}, ${done} done, ${stuck} stuck, ${total - done - stuck} still open.`;
     return { day, isToday: day === TODAY, bars, line, spoken };
