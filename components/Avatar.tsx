@@ -9,7 +9,7 @@ export default function Avatar({ name, size = 24 }: { name: string; size?: numbe
       className="flex shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-ink"
       style={{ width: size, height: size, backgroundColor: color }}
     >
-      {name[0]}
+      {name === "AI" ? "AI" : name[0]}
     </span>
   );
 }

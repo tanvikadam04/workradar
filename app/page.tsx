@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import PageTitle from "@/components/PageTitle";
+import Today from "@/components/Today";
 
 export const metadata: Metadata = { title: "Today" };
 
 export default function Page() {
-  return <PageTitle>Today</PageTitle>;
+  return <Today />;
 }

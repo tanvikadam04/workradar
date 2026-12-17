@@ -176,6 +176,19 @@ export const taskActions = {
     );
   },
 
+  /** "Not yet": a message suggested the task is done, but it isn't. The task stays open. */
+  notDoneYet(id: string) {
+    return changeTask(
+      id,
+      () => ({ maybeDone: null }),
+      (t, who) => ({
+        history: `${who} said it isn't done yet`,
+        activity: `Kept "${t.title}" open: not done yet`,
+        status: t.status,
+      }),
+    );
+  },
+
   /** Hide until tomorrow. */
   snooze(id: string) {
     return changeTask(

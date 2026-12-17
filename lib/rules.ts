@@ -438,3 +438,239 @@ export function canDeleteComment(comment: Comment, viewer: string): boolean {
 export function newestFirst<T>(items: T[]): T[] {
   return [...items].reverse();
 }
+
+// ---------- Today screen ----------
+
+/** "Tuesday, 15 December", under the Today heading. */
+export function formatTodayLine(iso: string): string {
+  const date = toDate(iso);
+  return `${DAY_NAMES[date.getUTCDay()]}, ${date.getUTCDate()} ${MONTH_NAMES[date.getUTCMonth()]}`;
+}
+
+/** Done tasks are green, stuck ones red, the rest grey. */
+export type BarKind = "done" | "stuck" | "open";
+
+export function barKind(task: Task): BarKind {
+  if (task.status === "Done") return "done";
+  if (isStuck(task)) return "stuck";
+  return "open";
+}
+
+const BAR_ORDER: BarKind[] = ["done", "stuck", "open"];
+
+/** "1 task" or "3 tasks". */
+function plural(count: number, word: string): string {
+  return `${count} ${count === 1 ? word : `${word}s`}`;
+}
+
+/**
+ * One card per weekday: the bars (done, then stuck, then open) and a short line,
+ * such as "All 5 done", "4 of 8 done, 2 stuck", "8 planned" or "6, 1 stuck".
+ * Every task due that day counts, snoozed ones included.
+ */
+export function dayCards(tasks: Task[]): {
+  day: string;
+  isToday: boolean;
+  bars: BarKind[];
+  line: string;
+  /** The full meaning in words, for screen readers. */
+  spoken: string;
+}[] {
+  return WEEK.map((day) => {
+    const kinds = tasks.filter((t) => t.due === day).map(barKind);
+    const bars = [...kinds].sort((a, b) => BAR_ORDER.indexOf(a) - BAR_ORDER.indexOf(b));
+    const total = bars.length;
+    const done = bars.filter((k) => k === "done").length;
+    const stuck = bars.filter((k) => k === "stuck").length;
+    const stuckPart = stuck > 0 ? `, ${stuck} stuck` : "";
+
+    let line: string;
+    if (total === 0) line = "Nothing planned";
+    else if (done === total) line = `All ${total} done`;
+    else if (day <= TODAY || done > 0) line = `${done} of ${total} done${stuckPart}`;
+    else line = stuck > 0 ? `${total}${stuckPart}` : `${total} planned`;
+
+    const spoken = `${formatLongDay(day)}${day === TODAY ? ", today" : ""}: ${plural(total, "task")}, ${done} done, ${stuck} stuck, ${total - done - stuck} still open.`;
+    return { day, isToday: day === TODAY, bars, line, spoken };
+  });
+}
+
+/** Tasks due today that aren't snoozed (done ones included), for "Top work today". */
+export function tasksDueToday(tasks: Task[]): Task[] {
+  return tasks.filter((t) => t.due === TODAY && (t.status === "Done" || !isSnoozed(t)));
+}
+
+/** Open stuck tasks, most pressing first. */
+export function stuckTasks(tasks: Task[]): Task[] {
+  return sortTasks(tasks.filter((t) => isOpen(t) && isStuck(t)));
+}
+
+/** Follow `blockedByTaskId` back to the task at the start of the chain. */
+export function rootProblem(tasks: Task[], task: Task): Task {
+  let current = task;
+  const seen = new Set<string>([task.id]);
+  while (current.blockedByTaskId) {
+    const next = tasks.find((t) => t.id === current.blockedByTaskId);
+    if (!next || seen.has(next.id)) break;
+    seen.add(next.id);
+    current = next;
+  }
+  return current;
+}
+
+/**
+ * Stuck tasks grouped by the problem at the start of their chain.
+ * The problem holding up the most tasks comes first.
+ */
+export function stuckProblems(tasks: Task[]): { root: Task; tasks: Task[] }[] {
+  const groups: { root: Task; tasks: Task[] }[] = [];
+  for (const task of stuckTasks(tasks)) {
+    const root = rootProblem(tasks, task);
+    const group = groups.find((g) => g.root.id === root.id);
+    if (group) group.tasks.push(task);
+    else groups.push({ root, tasks: [task] });
+  }
+  return groups.sort((a, b) => b.tasks.length - a.tasks.length);
+}
+
+/**
+ * The basic summary, worked out from the data: exactly 3 short bullets.
+ * Used until the AI summary is added, and whenever the AI isn't available.
+ */
+export function basicSummary(tasks: Task[], newTasks: NewTask[]): string[] {
+  const today = tasksDueToday(tasks);
+  const done = today.filter((t) => t.status === "Done").length;
+  const first =
+    today.length === 0
+      ? "No tasks are due today."
+      : done === today.length
+        ? `All ${plural(today.length, "task")} due today are done.`
+        : `${done} of ${plural(today.length, "task")} ${today.length === 1 ? "is" : "are"} done today.`;
+
+  const stuck = stuckTasks(tasks);
+  const biggest = stuckProblems(tasks)[0];
+  let second: string;
+  if (stuck.length === 0) second = "Nothing is stuck.";
+  else if (stuck.length === 1) second = `1 task is stuck: "${stuck[0].title}".`;
+  else if (biggest && biggest.tasks.length > 1)
+    second = `${stuck.length} tasks are stuck, ${biggest.tasks.length} of them because of "${biggest.root.title}".`;
+  else second = `${stuck.length} tasks are stuck, each for a different reason.`;
+
+  const waiting = countNewToSort(newTasks);
+  const third =
+    waiting === 0
+      ? "All new tasks are sorted."
+      : `${plural(waiting, "new task")} ${waiting === 1 ? "is" : "are"} waiting to be sorted.`;
+
+  return [first, second, third];
+}
+
+/** "11:20 am", "Mon 14 Dec" or "just now": when a stuck task got stuck. `null` if unknown. */
+export function stuckWhen(task: Task): string | null {
+  if (!task.stuckSince) return null;
+  const since = task.stuckSince.replace(/^Today, /, "");
+  return since === "Just now" ? "just now" : since;
+}
+
+/** What a stuck member is waiting for, in their own words. */
+export function waitingForText(task: Task): string {
+  if (task.status === "Need help") {
+    return task.waitingFor ? `Help with ${midSentence(task.waitingFor)}` : "Help, but hasn't said with what";
+  }
+  return task.waitingFor ?? "Hasn't said yet";
+}
+
+export type AttentionItem =
+  | { kind: "new"; id: string; title: string; note: string; label: Label }
+  | { kind: "immediate"; id: string; title: string; note: string; label: Label }
+  | { kind: "maybeDone"; id: string; title: string; note: string; label: Label };
+
+/**
+ * "Needs your attention": unsorted new tasks labelled Immediate, open Immediate tasks,
+ * and open tasks where a message suggests they're done.
+ * `keepIds` are tasks just changed here: they stay in place so Undo can be offered.
+ */
+export function attentionItems(
+  tasks: Task[],
+  newTasks: NewTask[],
+  keepIds: string[] = [],
+): AttentionItem[] {
+  const fresh: AttentionItem[] = newTasks
+    .filter((n) => n.suggested.label === "Immediate")
+    .map((n) => ({
+      kind: "new",
+      id: n.id,
+      title: n.title,
+      note: `New from ${n.sourceDetail}`,
+      label: n.suggested.label,
+    }));
+
+  const kept = (t: Task) => isOpen(t) || keepIds.includes(t.id);
+  const maybeDone = sortTasks(tasks.filter((t) => kept(t) && (t.maybeDone || keepIds.includes(t.id))));
+  const maybeIds = maybeDone.map((t) => t.id);
+
+  const immediate: AttentionItem[] = sortTasks(
+    tasks.filter((t) => isOpen(t) && t.label === "Immediate" && !maybeIds.includes(t.id)),
+  ).map((t) => {
+    const when = isStuck(t) ? stuckWhen(t) : null;
+    const state = isStuck(t)
+      ? `${t.status.toLowerCase()}${when ? ` since ${when}` : ""}`
+      : t.status.toLowerCase();
+    return { kind: "immediate", id: t.id, title: t.title, note: `${t.owner}, ${state}`, label: t.label };
+  });
+
+  const done: AttentionItem[] = maybeDone.map((t) => ({
+    kind: "maybeDone",
+    id: t.id,
+    title: t.title,
+    note: t.maybeDone
+      ? `${t.maybeDone.by} wrote "${t.maybeDone.text}"`
+      : `${t.owner}, ${t.status.toLowerCase()}`,
+    label: t.label,
+  }));
+
+  return [...fresh, ...immediate, ...done];
+}
+
+/** Sort order for "Top work today": stuck first, then other open work, then done; then label and date. */
+function topWorkRank(task: Task): number {
+  return task.status === "Done" ? 2 : isStuck(task) ? 0 : 1;
+}
+
+/**
+ * "Top work today": tasks due today, grouped by member.
+ * The member with the most pressing task comes first; ties keep the order of `people`.
+ */
+export function topWorkByMember(
+  tasks: Task[],
+  people: string[],
+): { member: string; tasks: Task[] }[] {
+  const sorted = sortTasks(tasksDueToday(tasks)).sort((a, b) => topWorkRank(a) - topWorkRank(b));
+  const groups: { member: string; tasks: Task[] }[] = [];
+  for (const task of sorted) {
+    const group = groups.find((g) => g.member === task.owner);
+    if (group) group.tasks.push(task);
+    else groups.push({ member: task.owner, tasks: [task] });
+  }
+  const first = (g: { tasks: Task[] }) => sorted.indexOf(g.tasks[0]);
+  const sameRank = (a: Task, b: Task) =>
+    topWorkRank(a) === topWorkRank(b) && a.label === b.label && a.due === b.due;
+  return groups.sort((a, b) =>
+    sameRank(a.tasks[0], b.tasks[0])
+      ? people.indexOf(a.member) - people.indexOf(b.member)
+      : first(a) - first(b),
+  );
+}
+
+/** "4 of 8 done" */
+export function doneOfText(tasks: Task[]): string {
+  const done = tasks.filter((t) => t.status === "Done").length;
+  return `${done} of ${tasks.length} done`;
+}
+
+/** Colours for a status in "What happened today". It also shows "New" and "Snoozed". */
+export function activityStatusClass(status: string): string {
+  if ((STATUSES as readonly string[]).includes(status)) return STATUS_CLASS[status as Status];
+  if (status === "New") return "bg-urgent/35 text-ink";
+  return "bg-canwait text-canwait-ink";
+}
