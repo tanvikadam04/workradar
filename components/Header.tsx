@@ -34,6 +34,8 @@ export default function Header() {
     if (href.includes("#")) return false;
     // Task details is opened from the priority feed, so the feed stays highlighted.
     if (href === "/feed" && pathname.startsWith("/task/")) return true;
+    // The full summary is opened from Today, so Today stays highlighted.
+    if (href === "/" && pathname.startsWith("/summary")) return true;
     return href === "/" ? pathname === "/" : pathname.startsWith(href);
   }
 
