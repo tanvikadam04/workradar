@@ -885,7 +885,15 @@ export function comingUp(tasks: Task[]): { day: string; count: number; main: str
 // ---------- The AI summary ----------
 
 /** How the summary was written: by the AI, or by these rules when the AI isn't available. */
-export type SavedSummary = { kind: "ai"; lines: string[]; at: string } | { kind: "basic" };
+export type SavedSummary =
+  | {
+      kind: "ai";
+      lines: string[];
+      at: string;
+      /** The facts the AI was given, one per line. Used to tell when the summary is out of date. */
+      basedOn?: string;
+    }
+  | { kind: "basic" };
 
 /** Limits on what the browser may send to the server, so a request stays small. */
 export const SUMMARY_LIMITS = { maxFacts: 12, maxFactLength: 300, maxBodyLength: 5000 } as const;
@@ -966,4 +974,23 @@ export function summaryLabel(saved: SavedSummary | null, writing: boolean): stri
 /** The 3 lines to show: the AI's when it wrote them, otherwise the basic summary from today's data. */
 export function summaryLines(saved: SavedSummary | null, tasks: Task[], newTasks: NewTask[]): string[] {
   return saved?.kind === "ai" ? saved.lines : basicSummary(tasks, newTasks);
+}
+
+/** The facts as one piece of text, saved with an AI summary to tell later whether anything changed. */
+export function factsKey(facts: string[]): string {
+  return facts.join("\n");
+}
+
+/**
+ * An AI summary is out of date when the facts worked out from today's tasks and new tasks
+ * are no longer the ones it was written from. A basic summary is always worked out fresh.
+ * Changes the facts don't cover, such as a new comment, don't make it out of date.
+ */
+export function isSummaryOutOfDate(
+  saved: SavedSummary | null,
+  tasks: Task[],
+  newTasks: NewTask[],
+): boolean {
+  if (saved?.kind !== "ai") return false;
+  return saved.basedOn !== factsKey(summaryFacts(tasks, newTasks));
 }

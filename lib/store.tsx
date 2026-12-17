@@ -9,7 +9,14 @@ import newTasksData from "@/data/new-tasks.json";
 import peopleData from "@/data/people.json";
 import activityData from "@/data/activity.json";
 import syncData from "@/data/sync.json";
-import { canDeleteComment, formatDay, isStuck, summaryFacts, TOMORROW } from "@/lib/rules";
+import {
+  canDeleteComment,
+  factsKey,
+  formatDay,
+  isStuck,
+  summaryFacts,
+  TOMORROW,
+} from "@/lib/rules";
 import type {
   ActivityLine,
   Label,
@@ -376,8 +383,10 @@ export const actions = {
   },
   /** Put all sample data back as it was, but keep the current person. */
   resetData() {
+    // Fresh data has no saved summary (it is cleared here), so a fresh one is written.
+    // An answer still on its way for the old data is thrown away.
+    resets++;
     setState((s) => ({ ...freshState(), viewer: s.viewer }));
-    // Fresh data has no summary yet, so write one for it.
     void writeSummary();
   },
   /** Footer link "Show an empty screen": as if every new task had been sorted. Reset brings them back. */
@@ -413,16 +422,25 @@ function timeNow(): string {
   return `${hour}:${minute} ${now.getHours() < 12 ? "am" : "pm"}`;
 }
 
-/** Ask the server for an AI summary. Anything wrong means the basic summary is shown. */
+/** Goes up on every "Reset the data", so an answer written for the old data is never saved. */
+let resets = 0;
+
+/**
+ * Ask the server for an AI summary. Anything wrong means the basic summary is shown.
+ * Only called the first time, on "Write it again" and after "Reset the data",
+ * never just because tasks changed.
+ */
 async function writeSummary() {
   if (writing) return;
   setWriting(true);
+  const startedAt = resets;
+  const facts = summaryFacts(state.tasks, state.newTasks);
   let lines: string[] | null = null;
   try {
     const response = await fetch("/api/summary", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ facts: summaryFacts(state.tasks, state.newTasks) }),
+      body: JSON.stringify({ facts }),
       // The server gives up after 10 seconds. This waits a little longer, just in case.
       signal: AbortSignal.timeout(12_000),
     });
@@ -437,11 +455,18 @@ async function writeSummary() {
   } catch {
     // No answer: the basic summary is shown.
   }
+  setWriting(false);
+  // The data was reset while the AI was writing: write again for the fresh data instead.
+  if (startedAt !== resets) {
+    void writeSummary();
+    return;
+  }
   setState((s) => ({
     ...s,
-    summary: lines ? { kind: "ai", lines, at: timeNow() } : { kind: "basic" },
+    summary: lines
+      ? { kind: "ai", lines, at: timeNow(), basedOn: factsKey(facts) }
+      : { kind: "basic" },
   }));
-  setWriting(false);
 }
 
 export const summaryActions = {

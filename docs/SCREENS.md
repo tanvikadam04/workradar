@@ -144,6 +144,8 @@ The pictures are in `docs/design/`. This file says how each screen behaves.
 - The call happens on the server in `app/api/summary/route.ts`, using Groq, with the key in `GROQ_API_KEY` and the model in `GROQ_MODEL`. Both live only in `.env.local`.
 - Ask for exactly 3 short sentences in plain English, using only the facts given.
 - Save the result in the browser. Don't call the AI again on every page load, only the first time and on "Write it again".
+- **Out of date:** save the facts with an AI summary. If the facts worked out from today's tasks and new tasks no longer match, show a small note beside the summary on Today and Summary: "Tasks have changed since this was written." with a "Write it again" button. A change the facts don't cover, such as a new comment, doesn't count. Never call the AI by itself when tasks change.
+- **Reset the data** also clears the saved summary, so a fresh one is written for the fresh data.
 - Give up after 10 seconds. If there is no key, no answer or a wrong answer, show the summary written by `lib/rules.ts` and label it "Basic summary. AI isn't available right now."
 - Label a real one "Written by AI". Never label a basic one that way.
 - Limit the request size, and never send the key or its error message to the browser.

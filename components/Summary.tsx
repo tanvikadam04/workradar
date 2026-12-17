@@ -5,6 +5,7 @@ import { Fragment, useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
 import PageTitle from "@/components/PageTitle";
 import { LabelPill } from "@/components/Pills";
+import SummaryOutOfDate from "@/components/SummaryOutOfDate";
 import {
   chainStepText,
   comingUp,
@@ -87,6 +88,7 @@ export default function Summary() {
             </li>
           ))}
         </ul>
+        <SummaryOutOfDate />
       </section>
 
       {/* What is stuck: one row per problem */}

@@ -6,6 +6,7 @@ import Avatar from "@/components/Avatar";
 import Conversation, { commentBoxId } from "@/components/Conversation";
 import PageTitle from "@/components/PageTitle";
 import { LabelPill } from "@/components/Pills";
+import SummaryOutOfDate from "@/components/SummaryOutOfDate";
 import {
   activityStatusClass,
   attentionItems,
@@ -198,6 +199,7 @@ export default function Today() {
                 </li>
               ))}
             </ul>
+            <SummaryOutOfDate />
           </div>
           <Link
             href="/summary"
