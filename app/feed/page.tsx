@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import PageTitle from "@/components/PageTitle";
+import PriorityFeed from "@/components/PriorityFeed";
 
 export const metadata: Metadata = { title: "Priority feed" };
 
 export default function Page() {
-  return <PageTitle>Priority feed</PageTitle>;
+  return <PriorityFeed />;
 }

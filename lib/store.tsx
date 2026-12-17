@@ -8,6 +8,7 @@ import tasksData from "@/data/tasks.json";
 import newTasksData from "@/data/new-tasks.json";
 import peopleData from "@/data/people.json";
 import activityData from "@/data/activity.json";
+import { formatDay, TOMORROW } from "@/lib/rules";
 import type { ActivityLine, NewTask, Person, Task } from "@/lib/rules";
 
 export type Viewer = "Neha" | "Ravi";
@@ -84,7 +85,130 @@ function getServerSnapshot() {
   return startState;
 }
 
-// ---------- Changes ----------
+// ---------- Changes to tasks ----------
+
+/** What Undo needs: the task as it was, and the line added to "What happened today". */
+export type UndoTicket = { before: Task; activityId: string };
+
+let nextId = 0;
+
+/**
+ * Change one task. Adds a line to its history and to "What happened today",
+ * both with the time "Just now". Returns what Undo needs.
+ */
+function changeTask(
+  id: string,
+  change: (task: Task) => Partial<Task>,
+  describe: (task: Task, who: string) => { history: string; activity: string; status: string },
+): UndoTicket | null {
+  const before = state.tasks.find((t) => t.id === id);
+  if (!before) return null;
+  // Only used to tell lines apart, never to decide what is due.
+  const activityId = `change-${Date.now()}-${nextId++}`;
+
+  setState((s) => {
+    const who = s.viewer;
+    const words = describe(before, who);
+    return {
+      ...s,
+      tasks: s.tasks.map((t) =>
+        t.id === id
+          ? {
+              ...t,
+              ...change(t),
+              history: [{ at: "Just now", text: words.history }, ...t.history],
+            }
+          : t,
+      ),
+      activity: [
+        {
+          id: activityId,
+          at: "Just now",
+          who,
+          text: words.activity,
+          source: "WorkRadar",
+          status: words.status,
+        },
+        ...s.activity,
+      ],
+    };
+  });
+  return { before, activityId };
+}
+
+export const taskActions = {
+  markDone(id: string) {
+    return changeTask(
+      id,
+      () => ({ status: "Done", statusFrom: state.viewer, snoozedUntil: null }),
+      (t, who) => ({
+        history: `${who} marked it done`,
+        activity: `Marked "${t.title}" done`,
+        status: "Done",
+      }),
+    );
+  },
+
+  /** Hide until tomorrow. */
+  snooze(id: string) {
+    return changeTask(
+      id,
+      () => ({ snoozedUntil: TOMORROW }),
+      (t, who) => ({
+        history: `${who} snoozed it until ${formatDay(TOMORROW)}`,
+        activity: `Snoozed "${t.title}" until ${formatDay(TOMORROW)}`,
+        status: "Snoozed",
+      }),
+    );
+  },
+
+  bringBack(id: string) {
+    return changeTask(
+      id,
+      () => ({ snoozedUntil: null }),
+      (t, who) => ({
+        history: `${who} brought it back from snoozed`,
+        activity: `Brought back "${t.title}"`,
+        status: t.status,
+      }),
+    );
+  },
+
+  setOwner(id: string, owner: string) {
+    return changeTask(
+      id,
+      () => ({ owner }),
+      (t, who) => ({
+        history: `${who} gave it to ${owner} instead of ${t.owner}`,
+        activity: `Gave "${t.title}" to ${owner}`,
+        status: t.status,
+      }),
+    );
+  },
+
+  setDue(id: string, due: string) {
+    return changeTask(
+      id,
+      () => ({ due }),
+      (t, who) => ({
+        history: `${who} moved the due date from ${formatDay(t.due)} to ${formatDay(due)}`,
+        activity: `Moved "${t.title}" to ${formatDay(due)}`,
+        status: t.status,
+      }),
+    );
+  },
+
+  /** Put the task back as it was and remove its line from "What happened today". */
+  undo(ticket: UndoTicket) {
+    setState((s) => ({
+      ...s,
+      tasks: s.tasks.map((t) => (t.id === ticket.before.id ? ticket.before : t)),
+      activity: s.activity.filter((line) => line.id !== ticket.activityId),
+    }));
+  },
+};
+
+// ---------- Other changes ----------
 
 export const actions = {
   /** Swap between Neha (manager) and Ravi (member). */

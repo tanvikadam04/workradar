@@ -123,6 +123,8 @@ export type NewTask = {
 export type Person = { name: string; role: "manager" | "member"; color: string };
 
 export type ActivityLine = {
+  /** Only lines added in the app have an id, so Undo can remove them. */
+  id?: string;
   at: string;
   who: string;
   text: string;
@@ -162,4 +164,192 @@ export function sortTasks<T extends { label: Label; due: string }>(tasks: T[]): 
 /** How many new tasks are still waiting to be sorted (the number next to "New" in the menu). */
 export function countNewToSort(newTasks: NewTask[]): number {
   return newTasks.length;
+}
+
+// ---------- Dates, worked out from TODAY (never the computer's clock) ----------
+
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+/** Turn "2026-12-15" into a date at midnight UTC, so time zones never shift the day. */
+function toDate(iso: string): Date {
+  return new Date(`${iso}T00:00:00Z`);
+}
+
+function toIso(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+/** The date `days` after `iso` (use a negative number to go back). */
+export function addDays(iso: string, days: number): string {
+  const date = toDate(iso);
+  date.setUTCDate(date.getUTCDate() + days);
+  return toIso(date);
+}
+
+/** 0 is Sunday, 1 is Monday … 6 is Saturday. */
+export function weekdayOf(iso: string): number {
+  return toDate(iso).getUTCDay();
+}
+
+/** "Tue 15 Dec" */
+export function formatDay(iso: string): string {
+  const date = toDate(iso);
+  return `${DAY_NAMES[date.getUTCDay()].slice(0, 3)} ${date.getUTCDate()} ${MONTH_NAMES[date.getUTCMonth()].slice(0, 3)}`;
+}
+
+/** "Tuesday 15 December", for screen readers and calendar labels. */
+export function formatLongDay(iso: string): string {
+  const date = toDate(iso);
+  return `${DAY_NAMES[date.getUTCDay()]} ${date.getUTCDate()} ${MONTH_NAMES[date.getUTCMonth()]}`;
+}
+
+/** "December 2026" for a month given as "2026-12". */
+export function formatMonth(month: string): string {
+  const date = toDate(`${month}-01`);
+  return `${MONTH_NAMES[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+}
+
+/** "2026-12" plus or minus a number of months. */
+export function addMonths(month: string, months: number): string {
+  const date = toDate(`${month}-01`);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  return toIso(date).slice(0, 7);
+}
+
+/**
+ * The days to draw for a month calendar, Monday first.
+ * `null` fills the empty boxes before the 1st and after the last day.
+ */
+export function calendarDays(month: string): (string | null)[] {
+  const first = `${month}-01`;
+  const blanksBefore = (weekdayOf(first) + 6) % 7; // Monday = 0 blanks
+  const days: (string | null)[] = Array(blanksBefore).fill(null);
+  for (let day = first; day.startsWith(month); day = addDays(day, 1)) days.push(day);
+  while (days.length % 7 !== 0) days.push(null);
+  return days;
+}
+
+/** The day after TODAY. Snoozed tasks come back then. */
+export const TOMORROW = addDays(TODAY, 1);
+
+/** The next day after `iso` that falls on the given weekday (never `iso` itself). */
+function nextWeekday(iso: string, weekday: number): string {
+  const gap = (weekday - weekdayOf(iso) + 7) % 7 || 7;
+  return addDays(iso, gap);
+}
+
+/** The quick picks shown at the top of every calendar. */
+export const DATE_SHORTCUTS: { label: string; date: string }[] = [
+  { label: "Today", date: TODAY },
+  { label: "Tomorrow", date: TOMORROW },
+  {
+    label: "This Friday",
+    date: weekdayOf(TODAY) === 5 ? TODAY : nextWeekday(TODAY, 5),
+  },
+  { label: "Next Monday", date: nextWeekday(TODAY, 1) },
+];
+
+/** Days before today can't be picked. */
+export function isPast(iso: string): boolean {
+  return iso < TODAY;
+}
+
+// ---------- Owners ----------
+
+/**
+ * How many open tasks an owner has due on one day (not done, not snoozed).
+ * Shown under each calendar day, so a manager can see how busy someone is.
+ */
+export function countOpenTasksOn(tasks: Task[], owner: string, day: string): number {
+  return tasks.filter((t) => isOpen(t) && t.owner === owner && t.due === day).length;
+}
+
+/**
+ * Plan check: the owner's tasks for the week, done ones included,
+ * with support work counted separately.
+ */
+export function planCheck(tasks: Task[], owner: string): { tasks: number; support: number } {
+  const week: readonly string[] = WEEK;
+  const mine = tasks.filter((t) => t.owner === owner && week.includes(t.due));
+  return {
+    tasks: mine.filter((t) => !t.support).length,
+    support: mine.filter((t) => t.support).length,
+  };
+}
+
+/** "9 tasks this week + 2 urgent support" */
+export function planCheckText(check: { tasks: number; support: number }): string {
+  const main = `${check.tasks} ${check.tasks === 1 ? "task" : "tasks"} this week`;
+  return check.support > 0 ? `${main} + ${check.support} urgent support` : main;
+}
+
+// ---------- Where a status came from ----------
+
+/** Small text under a status: "from Jira", "set by you", "flagged by Ravi" or "no update yet". */
+export function statusSourceText(task: Task, viewer: string): string {
+  const from = task.statusFrom;
+  if (!from) return "no update yet";
+  if ((TOOLS as readonly string[]).includes(from)) return `from ${from}`;
+  if (from === viewer) return "set by you";
+  if (isStuck(task)) return `flagged by ${from}`;
+  return `set by ${from}`;
+}
+
+/** How a tool is named inside a sentence: "Open in Slack", "Open in email". */
+export function toolInSentence(tool: Tool): string {
+  return tool === "Email" ? "email" : tool;
+}
+
+/** "Bug, v2.1" or just "Follow-up" when there is no release. */
+export function typeAndRelease(task: Task): string {
+  return task.release ? `${task.type}, ${task.release}` : task.type;
+}
+
+// ---------- Priority feed ----------
+
+export type ToolFilter = Tool | "All";
+
+function matchesTool(task: Task, tool: ToolFilter): boolean {
+  return tool === "All" || task.source === tool;
+}
+
+/**
+ * Open tasks from one tool (or all tools), sorted, in one group per label.
+ * `keepIds` are tasks just marked done or snoozed: they stay in place so Undo can be offered.
+ * `open` counts only the tasks that are really open.
+ */
+export function feedGroups(
+  tasks: Task[],
+  tool: ToolFilter,
+  keepIds: string[] = [],
+): { label: Label; tasks: Task[]; open: number }[] {
+  const shown = sortTasks(
+    tasks.filter((t) => (isOpen(t) || keepIds.includes(t.id)) && matchesTool(t, tool)),
+  );
+  return LABELS.map((label) => {
+    const inGroup = shown.filter((t) => t.label === label);
+    return { label, tasks: inGroup, open: inGroup.filter(isOpen).length };
+  });
+}
+
+/** How many tasks are open, for one tool or all tools. */
+export function countOpen(tasks: Task[], tool: ToolFilter = "All"): number {
+  return tasks.filter((t) => isOpen(t) && matchesTool(t, tool)).length;
+}
+
+/**
+ * Snoozed tasks that aren't done, sorted, for the "Snoozed" group at the end of the feed.
+ * `skipIds` are tasks still shown in their own group with Undo.
+ */
+export function snoozedTasks(tasks: Task[], tool: ToolFilter, skipIds: string[] = []): Task[] {
+  return sortTasks(
+    tasks.filter(
+      (t) =>
+        isSnoozed(t) && t.status !== "Done" && matchesTool(t, tool) && !skipIds.includes(t.id),
+    ),
+  );
 }
