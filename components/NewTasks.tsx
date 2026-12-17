@@ -40,12 +40,14 @@ const UNDO_BUTTON = `${BUTTON} border-2 border-brand bg-card text-brand`;
 
 export default function NewTasks() {
   const state = useStore();
-  const [recent, setRecent] = useState<Record<string, Recent>>({});
+  const [allRecent, setRecent] = useState<Record<string, Recent>>({});
   // The rows added together with "Add all" that can still be undone together.
   const [batch, setBatch] = useState<string[]>([]);
   const [formOpen, setFormOpen] = useState(false);
   const [created, setCreated] = useState<Created | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  // "Reset the data" puts sorted tasks back in the list. Their Undo rows are then gone.
+  const recent = withoutReturned(allRecent, state.newTasks);
 
   // After a change, move the keyboard to the button that replaced the one pressed.
   const focusIds = useRef<string[]>([]);
@@ -493,5 +495,12 @@ function NoNewTasks({ onAddTask, formOpen }: { onAddTask: () => void; formOpen: 
         </Link>
       </div>
     </section>
+  );
+}
+
+/** Rows just sorted, minus any that are back in the list to sort (after "Reset the data"). */
+function withoutReturned(recent: Record<string, Recent>, toSort: NewTask[]): Record<string, Recent> {
+  return Object.fromEntries(
+    Object.entries(recent).filter(([id]) => !toSort.some((n) => n.id === id)),
   );
 }
