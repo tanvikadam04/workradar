@@ -374,6 +374,170 @@ export const taskActions = {
   },
 };
 
+// ---------- Sorting new tasks ----------
+
+/** The fields a manager picks for a new task: in its row, or in the "Add a task" form. */
+export type NewTaskFields = NewTask["suggested"];
+
+/**
+ * What Undo needs after Add, Remove or "Add a task": the new task to put back in the list
+ * (null for one written in the form), the task to take out of the plan (null after Remove),
+ * and the line to take out of "What happened today".
+ */
+export type SortTicket = { newTask: NewTask | null; taskId: string | null; activityId: string };
+
+/** A task in the plan, made from a new task or from the "Add a task" form. */
+function planTask(
+  id: string,
+  from: Pick<Task, "title" | "source" | "sourceDetail" | "message">,
+  fields: NewTaskFields,
+  history: string,
+): Task {
+  return {
+    id,
+    ...from,
+    ...fields,
+    release: null,
+    status: "Not started",
+    statusFrom: null,
+    support: false,
+    snoozedUntil: null,
+    waitingFor: null,
+    blockedByTaskId: null,
+    stuckSince: null,
+    problem: null,
+    outsideParty: null,
+    nextStep: null,
+    maybeDone: null,
+    comments: [],
+    history: [{ at: "Just now", text: history }],
+  };
+}
+
+/** A task id not used yet. A new task keeps its own id unless the plan already has it. */
+function freeId(tasks: Task[], wanted: string, stamp: string): string {
+  return tasks.some((t) => t.id === wanted) ? `${wanted}-${stamp}` : wanted;
+}
+
+function activityLine(id: string, who: string, text: string, status: string): ActivityLine {
+  return { id, at: "Just now", who, text, source: "WorkRadar", status };
+}
+
+/** Take some new tasks out of the list. `add` says whether they go into the plan or are not tasks. */
+function sortNewTasks(ids: string[], add: boolean): SortTicket[] {
+  const tickets: SortTicket[] = [];
+  setState((s) => {
+    const who = s.viewer;
+    let tasks = s.tasks;
+    const lines: ActivityLine[] = [];
+    for (const id of ids) {
+      const newTask = s.newTasks.find((n) => n.id === id);
+      if (!newTask) continue;
+      const stamp = `${Date.now()}-${nextId++}`;
+      const activityId = `sort-${stamp}`;
+      if (add) {
+        const taskId = freeId(tasks, newTask.id, stamp);
+        const task = planTask(
+          taskId,
+          newTask,
+          newTask.suggested,
+          `${who} added it to the plan. It came from ${newTask.sourceDetail}.`,
+        );
+        tasks = [...tasks, task];
+        lines.push(
+          activityLine(activityId, who, `Added "${newTask.title}" to the plan for ${task.owner}`, task.status),
+        );
+        tickets.push({ newTask, taskId, activityId });
+      } else {
+        // Removing isn't a change to any task, so "What happened today" shows no status for it.
+        lines.push(activityLine(activityId, who, `Removed "${newTask.title}": not a task`, ""));
+        tickets.push({ newTask, taskId: null, activityId });
+      }
+    }
+    return {
+      ...s,
+      tasks,
+      newTasks: s.newTasks.filter((n) => !ids.includes(n.id)),
+      // Newest first, like the rest of "What happened today".
+      activity: [...lines.reverse(), ...s.activity],
+    };
+  });
+  return tickets;
+}
+
+export const newTaskActions = {
+  /** Change the owner, due date, label or type in a row, before it is added. */
+  change(id: string, patch: Partial<NewTaskFields>) {
+    setState((s) => ({
+      ...s,
+      newTasks: s.newTasks.map((n) =>
+        n.id === id ? { ...n, suggested: { ...n.suggested, ...patch } } : n,
+      ),
+    }));
+  },
+
+  /** "Add": move a new task into the plan. */
+  add(id: string): SortTicket | null {
+    return sortNewTasks([id], true)[0] ?? null;
+  },
+
+  /** "X": remove a new task as not a task. */
+  remove(id: string): SortTicket | null {
+    return sortNewTasks([id], false)[0] ?? null;
+  },
+
+  /** "Add all": move every new task still in the list into the plan. */
+  addAll(): SortTicket[] {
+    return sortNewTasks(
+      state.newTasks.map((n) => n.id),
+      true,
+    );
+  },
+
+  /** "Add a task": a task written in WorkRadar goes straight into the plan. */
+  create(title: string, fields: NewTaskFields): SortTicket {
+    const stamp = `${Date.now()}-${nextId++}`;
+    const activityId = `sort-${stamp}`;
+    const who = state.viewer;
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "task";
+    const taskId = freeId(state.tasks, slug, stamp);
+    setState((s) => ({
+      ...s,
+      tasks: [
+        ...s.tasks,
+        planTask(
+          taskId,
+          { title, source: "WorkRadar", sourceDetail: `WorkRadar, added by ${who}`, message: "" },
+          fields,
+          `${who} added it in WorkRadar`,
+        ),
+      ],
+      activity: [
+        activityLine(activityId, who, `Added "${title}" to the plan for ${fields.owner}`, "Not started"),
+        ...s.activity,
+      ],
+    }));
+    return { newTask: null, taskId, activityId };
+  },
+
+  /**
+   * Undo Add, Remove or "Add a task": take the task out of the plan, put the new task back
+   * in the list at `position`, and take the line out of "What happened today".
+   */
+  undo(ticket: SortTicket, position = 0) {
+    setState((s) => {
+      const newTasks = s.newTasks.filter((n) => n.id !== ticket.newTask?.id);
+      if (ticket.newTask) newTasks.splice(Math.min(position, newTasks.length), 0, ticket.newTask);
+      return {
+        ...s,
+        tasks: ticket.taskId ? s.tasks.filter((t) => t.id !== ticket.taskId) : s.tasks,
+        newTasks,
+        activity: s.activity.filter((line) => line.id !== ticket.activityId),
+      };
+    });
+  },
+};
+
 // ---------- Other changes ----------
 
 export const actions = {

@@ -18,6 +18,7 @@ import {
   snoozedTasks,
   statusSourceText,
   TOMORROW,
+  toolOf,
   TOOLS,
   typeAndRelease,
   type Task,
@@ -291,6 +292,7 @@ function TaskRow({
   const button =
     "min-h-11 rounded-field border bg-card px-3.5 font-semibold whitespace-nowrap";
   const commentCount = countComments(task);
+  const tool = toolOf(task);
   const conversationId = `conversation-${task.id}`;
 
   return (
@@ -311,7 +313,7 @@ function TaskRow({
         </p>
         <p className="flex flex-wrap items-center gap-x-3 text-sm text-quiet">
           <span>{typeAndRelease(task)}</span>
-          <OpenInTool tool={task.source} />
+          {tool && <OpenInTool tool={tool} />}
           <button
             type="button"
             onClick={onToggleComments}

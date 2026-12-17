@@ -79,6 +79,14 @@ export type Release = (typeof RELEASES)[number];
 export const TOOLS = ["Slack", "Jira", "GitHub", "Email"] as const;
 export type Tool = (typeof TOOLS)[number];
 
+/** Where a task came from: one of the tools, or written in WorkRadar with "Add a task". */
+export type Source = Tool | "WorkRadar";
+
+/** The tool a task came from, or `null` for a task written in WorkRadar. */
+export function toolOf(task: { source: Source }): Tool | null {
+  return task.source === "WorkRadar" ? null : task.source;
+}
+
 // ---------- Shapes of the sample data in data/*.json ----------
 
 export type Comment = { by: string; at: string; text: string };
@@ -88,7 +96,7 @@ export type HistoryLine = { id?: string; at: string; text: string };
 export type Task = {
   id: string;
   title: string;
-  source: Tool;
+  source: Source;
   sourceDetail: string;
   message: string;
   type: TaskType;
@@ -409,7 +417,9 @@ export function statusNote(task: Task, viewer: string): string {
   const first = from ? `${who} set the status to ${task.status}${when}.` : "No one has set a status yet.";
 
   const second =
-    task.source === "Slack" || task.source === "Email"
+    task.source === "WorkRadar"
+      ? "This task was written in WorkRadar, so the latest update here wins."
+      : task.source === "Slack" || task.source === "Email"
       ? `${task.source === "Slack" ? "Slack messages have" : "Emails have"} no status, so the owner sets it here.`
       : `The latest update wins, from ${task.source} or from a person here.`;
   return `${first} ${second}`;
@@ -754,7 +764,8 @@ export function dueText(task: Task): string {
 
 /** The small line under a found task, after the owner's name: "due today, from Slack, v2.1". */
 export function searchTaskDetails(task: Task): string {
-  return [dueText(task), `from ${toolInSentence(task.source)}`, task.release]
+  const tool = toolOf(task);
+  return [dueText(task), tool ? `from ${toolInSentence(tool)}` : "added in WorkRadar", task.release]
     .filter(Boolean)
     .join(", ");
 }
@@ -993,4 +1004,58 @@ export function isSummaryOutOfDate(
 ): boolean {
   if (saved?.kind !== "ai") return false;
   return saved.basedOn !== factsKey(summaryFacts(tasks, newTasks));
+}
+
+// ---------- New tasks screen ----------
+
+/** What "Add a task" starts with: the first member, due tomorrow, Important, Client request. */
+export function newTaskDefaults(members: string[]): {
+  owner: string;
+  due: string;
+  label: Label;
+  type: TaskType;
+} {
+  return { owner: members[0], due: TOMORROW, label: "Important", type: "Client request" };
+}
+
+/** The longest title "Add a task" accepts. */
+export const TITLE_MAX_LENGTH = 120;
+
+/** A title without extra spaces. Empty means the title is missing. */
+export function cleanTitle(title: string): string {
+  return title.trim().replace(/\s+/g, " ");
+}
+
+/**
+ * The rows on the New tasks screen: tasks still to sort, plus the ones just added or removed,
+ * each put back at the row it had, so a row stays in place with Undo.
+ */
+export function newTaskRows<T extends { id: string }>(
+  toSort: T[],
+  recent: { item: T; row: number }[],
+): T[] {
+  const rows = [...toSort];
+  for (const { item, row } of [...recent].sort((a, b) => a.row - b.row)) {
+    rows.splice(Math.min(row, rows.length), 0, item);
+  }
+  return rows;
+}
+
+/**
+ * Where an undone new task goes back in the list still to sort:
+ * after every row above it that is still waiting to be sorted.
+ */
+export function positionToSort(rowIds: string[], recentIds: string[], id: string): number {
+  const row = Math.max(rowIds.indexOf(id), 0);
+  return rowIds.slice(0, row).filter((rowId) => !recentIds.includes(rowId)).length;
+}
+
+/** "5 to sort" */
+export function toSortText(newTasks: NewTask[]): string {
+  return `${countNewToSort(newTasks)} to sort`;
+}
+
+/** "Added 5 tasks to the plan." */
+export function addedAllText(count: number): string {
+  return `Added ${plural(count, "task")} to the plan.`;
 }

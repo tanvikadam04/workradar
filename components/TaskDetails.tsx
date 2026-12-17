@@ -24,6 +24,7 @@ import {
   tasksWaitingOn,
   TOMORROW,
   toolInSentence,
+  toolOf,
   waitingText,
   type Task,
 } from "@/lib/rules";
@@ -53,6 +54,7 @@ export default function TaskDetails({ id }: { id: string }) {
   });
 
   if (!task) return <NotFound />;
+  const tool = toolOf(task);
 
   // Only the manager plans: owner, due date, label, type, release, Snooze and Mark done.
   const canPlan = state.viewer === "Neha";
@@ -113,7 +115,7 @@ export default function TaskDetails({ id }: { id: string }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <OpenInTool tool={task.source} look="button" />
+          {tool && <OpenInTool tool={tool} look="button" />}
           {recent ? (
             <>
               <span className="font-semibold">{recent.message}</span>
@@ -278,7 +280,11 @@ export default function TaskDetails({ id }: { id: string }) {
             <h2 id="message-title" className={CARD_TITLE}>
               Message
             </h2>
-            <p className="mt-3">&ldquo;{task.message}&rdquo;</p>
+            {task.message ? (
+              <p className="mt-3">&ldquo;{task.message}&rdquo;</p>
+            ) : (
+              <p className="mt-3 text-quiet">No message. This task was written in WorkRadar.</p>
+            )}
           </section>
 
           <section aria-labelledby="comments-title" className={`${CARD} order-3`}>
@@ -331,7 +337,7 @@ export default function TaskDetails({ id }: { id: string }) {
       </div>
 
       <p className="mt-7 text-sm text-quiet">
-        Changes stay in WorkRadar. Nothing is sent to {toolInSentence(task.source)}.
+        Changes stay in WorkRadar.{tool && ` Nothing is sent to ${toolInSentence(tool)}.`}
       </p>
     </>
   );
