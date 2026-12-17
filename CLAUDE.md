@@ -37,5 +37,5 @@ If the picture and `SCREENS.md` disagree, follow `SCREENS.md` and say so.
 - Build only the step that was asked for. Don't start the next one.
 - Before saying a step is finished, run `npm run lint` and `npm run build` and fix every error.
 - If something in the request is unclear or looks wrong, ask before building.
-- Commit straight to main and push there. Don't create branches.
+- Commit straight to main. Push there when asked.
 - Don't push to GitHub unless asked.
