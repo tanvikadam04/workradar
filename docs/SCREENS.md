@@ -55,7 +55,7 @@ The pictures are in `docs/design/`. This file says how each screen behaves.
 
 ## Shared parts
 
-- **Menu (manager):** Today, New (with the number left to sort), Priority feed, Close the day, then a search icon, and "Neha, manager" with Switch. Plan and Progress are nice-to-have and are not in the menu, though the pictures still show them.
+- **Menu (manager):** Today, New (with the number left to sort), Priority feed, Plan, Close the day, then a search icon, and "Neha, manager" with Switch. Progress is a nice-to-have and is not in the menu, though the pictures still show it.
 - **Menu (member):** My tasks, Team plan, then "Ravi, member" with Switch.
 - **Owner, label, type, status, release:** a button that opens a short list. Never a plain browser dropdown.
 - **Due date:** a button that opens a calendar, with shortcuts Today, Tomorrow, This Friday, Next Monday. Under each day, small text shows how many tasks the owner has that day, or "free". Days before today can't be picked.
@@ -83,7 +83,7 @@ The pictures are in `docs/design/`. This file says how each screen behaves.
 - One row per new task: title, a Request or Promise tag, the original message and where it came from.
 - Owner, due date, label and type are already filled in and can be changed in the row.
 - "Add" moves it to the plan. "X" removes it as not a task. "Add all" adds everything left. Both can be undone.
-- "Add a task" opens a small form with the same fields and a title. Only this screen has it; the Priority feed doesn't.
+- "Add a task" opens a small form with the same fields and a title. This screen and Plan share the same form; the Priority feed doesn't have it.
 
 ### 4. Task details, `/task/[id]` (04-task-details.png)
 
@@ -100,12 +100,12 @@ The pictures are in `docs/design/`. This file says how each screen behaves.
 - Filter by tool: All tools, Slack, Jira, GitHub, Email.
 - Change the owner and due date in the row. Mark done and Snooze in the row.
 
-### 6. Plan, `/plan` (06-plan.png): not built
-
-Plan is a nice-to-have (see `docs/PRD.md`). It is hidden from the menu, and `/plan` opens Today. The plan check still shows under each name in the owner list. If it is built later:
+### 6. Plan, `/plan` (06-plan.png)
 
 - A grid with one row per member and one column per day, Monday to Friday, with the plan check under each name.
 - Week is the default. Sprint shows 14 to 25 December. Month shows December with one column per week and a count in each cell.
+- Every task on those days shows, done ones included. Clicking a task opens its details.
+- "Add a task" opens the same form as on New tasks.
 
 ### 7. Close the day, `/close` (07-close-the-day.png)
 

@@ -290,8 +290,16 @@ export function countOpenTasksOn(tasks: Task[], owner: string, day: string): num
  * with support work counted separately.
  */
 export function planCheck(tasks: Task[], owner: string): { tasks: number; support: number } {
-  const week: readonly string[] = WEEK;
-  const mine = tasks.filter((t) => t.owner === owner && week.includes(t.due));
+  return planCount(tasks, owner, (day) => (WEEK as readonly string[]).includes(day));
+}
+
+/** An owner's tasks on the days that pass `onDay`, done ones included, with support counted separately. */
+function planCount(
+  tasks: Task[],
+  owner: string,
+  onDay: (day: string) => boolean,
+): { tasks: number; support: number } {
+  const mine = tasks.filter((t) => t.owner === owner && onDay(t.due));
   return {
     tasks: mine.filter((t) => !t.support).length,
     support: mine.filter((t) => t.support).length,
@@ -1247,4 +1255,144 @@ export function missedReasons(missed: MissedTask[]): { reason: Reason; count: nu
 /** "1 task" or "2 tasks". */
 export function tasksText(count: number): string {
   return plural(count, "task");
+}
+
+// ---------- Plan ----------
+
+export const PLAN_VIEWS = ["Week", "Sprint", "Month"] as const;
+export type PlanView = (typeof PLAN_VIEWS)[number];
+
+/** The sprint: 14 to 25 December 2026, working days only (Monday to Friday). */
+export const SPRINT_DAYS: string[] = (() => {
+  const days: string[] = [];
+  for (let day: string = WEEK[0]; day <= "2026-12-25"; day = addDays(day, 1)) {
+    if (weekdayOf(day) >= 1 && weekdayOf(day) <= 5) days.push(day);
+  }
+  return days;
+})();
+
+/** The month shown in the Month view: the month TODAY is in. */
+export const PLAN_MONTH = TODAY.slice(0, 7);
+
+/** "14 to 18 December", for two days in the same month. */
+function rangeText(first: string, last: string): string {
+  const month = MONTH_NAMES[toDate(last).getUTCMonth()];
+  return `${toDate(first).getUTCDate()} to ${toDate(last).getUTCDate()} ${month}`;
+}
+
+/** One week of the month view: Monday to Sunday, cut to the days inside the month. */
+export type PlanWeek = { first: string; last: string; label: string; isThisWeek: boolean };
+
+/** The weeks of a month ("2026-12"), Monday first, one column each in the Month view. */
+export function monthWeeks(month: string): PlanWeek[] {
+  const days = calendarDays(month);
+  const weeks: PlanWeek[] = [];
+  for (let i = 0; i < days.length; i += 7) {
+    const inMonth = days.slice(i, i + 7).filter((d): d is string => d !== null);
+    const first = inMonth[0];
+    const last = inMonth[inMonth.length - 1];
+    weeks.push({
+      first,
+      last,
+      label: first === last ? `${toDate(first).getUTCDate()} ${MONTH_NAMES[toDate(first).getUTCMonth()]}` : rangeText(first, last),
+      isThisWeek: first <= TODAY && TODAY <= last,
+    });
+  }
+  return weeks;
+}
+
+/** The days a Week or Sprint view shows, one column each. */
+export function planDays(view: Exclude<PlanView, "Month">): string[] {
+  return view === "Week" ? [...WEEK] : SPRINT_DAYS;
+}
+
+/** Does this due date fall inside the view? */
+function inPlanView(view: PlanView, day: string): boolean {
+  if (view === "Month") return day.startsWith(PLAN_MONTH);
+  return planDays(view).includes(day);
+}
+
+/** The line under the Plan heading: "14 to 18 December, 32 tasks" or "December 2026, 32 tasks". */
+export function planHeadline(tasks: Task[], owners: string[], view: PlanView): string {
+  const count = tasks.filter((t) => owners.includes(t.owner) && inPlanView(view, t.due)).length;
+  const range =
+    view === "Month"
+      ? formatMonth(PLAN_MONTH)
+      : rangeText(planDays(view)[0], planDays(view)[planDays(view).length - 1]);
+  return `${range}, ${plural(count, "task")}`;
+}
+
+/** A column heading in the Week and Sprint views: "Mon 14", or "Tue 15, today". */
+export function planDayText(iso: string): string {
+  const short = formatDay(iso).split(" ").slice(0, 2).join(" ");
+  return iso === TODAY ? `${short}, today` : short;
+}
+
+/** How many of the team's tasks are due on one day, done ones included: "5 tasks". */
+export function planDayCount(tasks: Task[], owners: string[], day: string): string {
+  return plural(tasks.filter((t) => owners.includes(t.owner) && t.due === day).length, "task");
+}
+
+/** One owner's tasks on one day, done ones included, sorted by label. */
+export function planCell(tasks: Task[], owner: string, day: string): Task[] {
+  return sortTasks(tasks.filter((t) => t.owner === owner && t.due === day));
+}
+
+/** One owner's tasks in one week of the Month view, with support counted separately. */
+export function planWeekCount(
+  tasks: Task[],
+  owner: string,
+  week: PlanWeek,
+): { tasks: number; support: number } {
+  return planCount(tasks, owner, (day) => week.first <= day && day <= week.last);
+}
+
+/** The two lines of the plan check under a name: "9 tasks this week" and "+ 2 urgent support". */
+export function planCheckLines(check: { tasks: number; support: number }): {
+  main: string;
+  support: string | null;
+} {
+  return {
+    main: `${plural(check.tasks, "task")} this week`,
+    support: check.support > 0 ? `+ ${check.support} urgent support` : null,
+  };
+}
+
+/** A Month view cell: "9 tasks" and "+ 2 support", or "Nothing planned". */
+export function planWeekText(count: { tasks: number; support: number }): {
+  main: string;
+  support: string | null;
+  empty: boolean;
+} {
+  if (count.tasks + count.support === 0) {
+    return { main: "Nothing planned", support: null, empty: true };
+  }
+  return {
+    empty: false,
+    main: plural(count.tasks, "task"),
+    support: count.support > 0 ? `+ ${count.support} support` : null,
+  };
+}
+
+/** How a task card looks on the plan: done ones are green, the rest take their label's colours. */
+export function planCardClass(task: Task): string {
+  return task.status === "Done" ? "bg-done text-done-ink" : LABEL_INFO[task.label].className;
+}
+
+/**
+ * The small line on a task card in the plan: "Urgent, v2.1, support, stuck" or "v2.1, done".
+ * The label is written out so its meaning never depends on colour alone.
+ */
+export function planCardDetail(task: Task): string {
+  const done = task.status === "Done";
+  const state = done
+    ? "done"
+    : isSnoozed(task)
+      ? "snoozed"
+      : isStuck(task) || task.status === "Ready to check"
+        ? task.status.toLowerCase()
+        : null;
+  return [done ? null : task.label, task.release, task.support ? "support" : null, state]
+    .filter(Boolean)
+    .join(", ");
 }
