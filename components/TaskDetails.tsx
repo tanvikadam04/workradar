@@ -28,6 +28,7 @@ import {
   waitingText,
   type Task,
 } from "@/lib/rules";
+import { backLink, useCameFrom } from "@/lib/cameFrom";
 import { taskActions, useStore, type UndoTicket } from "@/lib/store";
 
 /** After Mark done or Snooze: what happened, and what Undo needs. */
@@ -44,6 +45,7 @@ export default function TaskDetails({ id }: { id: string }) {
   const [recent, setRecent] = useState<Recent | null>(null);
   const [dateMoved, setDateMoved] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const cameFrom = useCameFrom();
   // After Mark done, Snooze or Undo, move the keyboard to the button that replaced the one pressed.
   const focusId = useRef<string | null>(null);
 
@@ -88,9 +90,7 @@ export default function TaskDetails({ id }: { id: string }) {
     focusId.current = "mark-done";
   }
 
-  const back = canPlan
-    ? { href: "/feed", text: "Back to priority feed" }
-    : { href: "/my-tasks", text: "Back to my tasks" };
+  const back = backLink(cameFrom, canPlan ? "/feed" : "/my-tasks");
 
   return (
     <>

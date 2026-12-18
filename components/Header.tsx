@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { rememberScreen, useCameFrom } from "@/lib/cameFrom";
 import { actions, PEOPLE, useStore } from "@/lib/store";
 import { countNewToSort } from "@/lib/rules";
 
@@ -12,6 +13,11 @@ export default function Header() {
   const state = useStore();
   const pathname = usePathname();
   const router = useRouter();
+  const cameFrom = useCameFrom();
+
+  useEffect(() => {
+    rememberScreen(pathname);
+  }, [pathname]);
 
   const isManager = state.viewer === "Neha";
   const person = PEOPLE.find((p) => p.name === state.viewer);
@@ -30,13 +36,17 @@ export default function Header() {
         { href: "/my-tasks#team-plan", label: "Team plan" },
       ];
 
+  // Task details highlights the screen it was opened from (the priority feed if there was none).
+  const shownPath = pathname.startsWith("/task/")
+    ? (cameFrom ?? (isManager ? "/feed" : "/my-tasks"))
+    : pathname;
+  const onSearch = shownPath.startsWith("/search");
+
   function isActive(href: string) {
     if (href.includes("#")) return false;
-    // Task details is opened from the priority feed, so the feed stays highlighted.
-    if (href === "/feed" && pathname.startsWith("/task/")) return true;
     // The full summary is opened from Today, so Today stays highlighted.
-    if (href === "/" && pathname.startsWith("/summary")) return true;
-    return href === "/" ? pathname === "/" : pathname.startsWith(href);
+    if (href === "/" && shownPath.startsWith("/summary")) return true;
+    return href === "/" ? shownPath === "/" : shownPath.startsWith(href);
   }
 
   // On a phone the menu scrolls inside itself. Move it so the current screen's item is in view.
@@ -49,7 +59,7 @@ export default function Header() {
     const right = left + current.offsetWidth;
     if (left < nav.scrollLeft) nav.scrollLeft = left;
     else if (right > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = right - nav.clientWidth;
-  }, [pathname, state.viewer]);
+  }, [shownPath, state.viewer]);
 
   function handleSwitch() {
     const goingTo = isManager ? "/my-tasks" : "/";
@@ -103,9 +113,9 @@ export default function Header() {
           <Link
             href="/search"
             aria-label="Search"
-            aria-current={pathname.startsWith("/search") ? "page" : undefined}
+            aria-current={onSearch ? "page" : undefined}
             className={`flex h-11 w-11 items-center justify-center rounded-full ${
-              pathname.startsWith("/search") ? "bg-brand text-white" : "text-ink hover:bg-white"
+              onSearch ? "bg-brand text-white" : "text-ink hover:bg-white"
             }`}
           >
             <svg

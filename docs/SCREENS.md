@@ -93,6 +93,7 @@ The pictures are in `docs/design/`. This file says how each screen behaves.
 - When the task is stuck, a red card says who is waiting for what, and which tasks wait for this one.
 - If the due date moves and another task waits for this one, say so: `Aman's task "Test the checkout flow" waits for this one, so it may need a new date too.`
 - An unknown task shows "We can't find this task" with a link to the feed.
+- The back link returns to the screen the task was opened from, such as "Back to plan" or "Back to Today", and the menu highlights that screen. With no previous screen, for example after a reload, it says "Back to priority feed".
 
 ### 5. Priority feed, `/feed` (05-priority-feed.png)
 
