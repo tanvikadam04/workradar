@@ -1059,3 +1059,78 @@ export function toSortText(newTasks: NewTask[]): string {
 export function addedAllText(count: number): string {
   return `Added ${plural(count, "task")} to the plan.`;
 }
+
+// ---------- My tasks and Team plan (the member view) ----------
+
+/** The member whose screen My tasks is. */
+export const MEMBER = "Ravi";
+
+/** Sort by due date (soonest first), then by label (Immediate first). Returns a new list. */
+export function sortByDue<T extends { label: Label; due: string }>(tasks: T[]): T[] {
+  return [...tasks].sort(
+    (a, b) => a.due.localeCompare(b.due) || LABELS.indexOf(a.label) - LABELS.indexOf(b.label),
+  );
+}
+
+/**
+ * One member's open tasks, soonest first.
+ * `keepIds` are tasks whose status was just changed on this screen: they stay in place,
+ * even if now Done, until the user leaves.
+ */
+export function myTasks(tasks: Task[], owner: string, keepIds: string[] = []): Task[] {
+  return sortByDue(
+    tasks.filter((t) => t.owner === owner && (isOpen(t) || keepIds.includes(t.id))),
+  );
+}
+
+/** How many of a member's tasks are open. */
+export function countMyOpen(tasks: Task[], owner: string): number {
+  return tasks.filter((t) => t.owner === owner && isOpen(t)).length;
+}
+
+/** "8 open tasks" */
+export function openTasksText(count: number): string {
+  return `${count} open ${count === 1 ? "task" : "tasks"}`;
+}
+
+/**
+ * Team plan: everyone else's open tasks, soonest first. Missed tasks (due before today)
+ * are left out. A screen shows only the title, due date and release of each.
+ */
+export function teamPlan(tasks: Task[], member: string): Task[] {
+  return sortByDue(tasks.filter((t) => t.owner !== member && isOpen(t) && !isPast(t.due)));
+}
+
+/** "Today", or "Wed 16 Dec". */
+export function dueDayText(iso: string): string {
+  return iso === TODAY ? "Today" : formatDay(iso);
+}
+
+/** "v2.1", or "None" when a task has no release. */
+export function releaseText(release: Release | null): string {
+  return release ?? "None";
+}
+
+/** The small line under a task's title: "Bug, from Slack, v2.1" or "Routine, from GitHub". */
+export function typeSourceRelease(task: Task): string {
+  const tool = toolOf(task);
+  return [task.type, tool ? `from ${tool}` : "added in WorkRadar", task.release]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** The comments button: "3 comments", "1 comment", or "Comment" when there are none. */
+export function commentsButtonText(count: number): string {
+  if (count === 0) return "Comment";
+  return `${count} ${count === 1 ? "comment" : "comments"}`;
+}
+
+/**
+ * The question a member answers when a task is stuck, so the manager knows why.
+ * `null` for statuses that aren't stuck.
+ */
+export function waitingQuestion(status: Status): string | null {
+  if (status === "Stuck" || status === "Waiting on client") return "What or who are you waiting for?";
+  if (status === "Need help") return "What do you need help with?";
+  return null;
+}

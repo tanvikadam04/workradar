@@ -16,6 +16,7 @@ import {
   isStuck,
   summaryFacts,
   TOMORROW,
+  waitingQuestion,
 } from "@/lib/rules";
 import type {
   ActivityLine,
@@ -265,7 +266,11 @@ export const taskActions = {
     );
   },
 
-  /** The latest status wins. A newly stuck task starts its "stuck since" clock now. */
+  /**
+   * The latest status wins. A newly stuck task starts its "stuck since" clock now.
+   * If the new status asks a different question ("What do you need help with?"),
+   * the old answer no longer fits, so it is cleared. Undo puts it back.
+   */
   setStatus(id: string, status: Status) {
     return changeTask(
       id,
@@ -274,12 +279,29 @@ export const taskActions = {
         statusFrom: state.viewer,
         statusAt: "Just now",
         stuckSince: isStuck({ ...t, status }) ? (isStuck(t) ? t.stuckSince : "Just now") : null,
+        waitingFor: waitingQuestion(status) === waitingQuestion(t.status) ? t.waitingFor : null,
       }),
       (t, who) => ({
         history: `${who} changed the status from ${t.status} to ${status}`,
         activity: `Set "${t.title}" to ${status}`,
         status,
       }),
+    );
+  },
+
+  /** A member's answer to "What or who are you waiting for?" or "What do you need help with?". */
+  setWaitingFor(id: string, text: string) {
+    return changeTask(
+      id,
+      () => ({ waitingFor: text }),
+      (t, who) => {
+        const what = t.status === "Need help" ? "Needs help with" : "Waiting for";
+        return {
+          history: `${who}: ${what.toLowerCase()} ${text}`,
+          activity: `${what} "${text}" on "${t.title}"`,
+          status: t.status,
+        };
+      },
     );
   },
 
