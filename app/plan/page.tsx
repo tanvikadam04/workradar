@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import PageTitle from "@/components/PageTitle";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Plan" };
-
+/** Plan isn't built (it is a nice-to-have), so this address opens Today instead. */
 export default function Page() {
-  return <PageTitle>Plan</PageTitle>;
+  redirect("/");
 }

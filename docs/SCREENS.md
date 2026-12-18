@@ -102,7 +102,7 @@ The pictures are in `docs/design/`. This file says how each screen behaves.
 
 ### 6. Plan, `/plan` (06-plan.png): not built
 
-Plan is a nice-to-have (see `docs/PRD.md`) and is hidden from the menu. The plan check still shows under each name in the owner list. If it is built later:
+Plan is a nice-to-have (see `docs/PRD.md`). It is hidden from the menu, and `/plan` opens Today. The plan check still shows under each name in the owner list. If it is built later:
 
 - A grid with one row per member and one column per day, Monday to Friday, with the plan check under each name.
 - Week is the default. Sprint shows 14 to 25 December. Month shows December with one column per week and a count in each cell.
@@ -121,7 +121,7 @@ Plan is a nice-to-have (see `docs/PRD.md`) and is hidden from the menu. The plan
 
 ### 8. Progress, `/progress` (08-progress.png): not built
 
-Progress is a nice-to-have (see `docs/PRD.md`) and is hidden from the menu. Close the day shows the day's result instead. If it is built later:
+Progress is a nice-to-have (see `docs/PRD.md`). It is hidden from the menu, and `/progress` opens Today. Close the day shows the day's result instead. If it is built later:
 
 - One square per task, by member and day: done, missed or still planned. A missed task stays on the day it was first due.
 - A table with the same numbers, and "Why tasks were missed" with the reasons saved at close.
