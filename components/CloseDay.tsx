@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
 import PageTitle from "@/components/PageTitle";
@@ -261,8 +262,18 @@ function ClosedResult({
 
   return (
     <>
-      <PageTitle>Close the day</PageTitle>
-      <p className="-mt-5 text-quiet">{formatTodayLine(TODAY)}. The day is closed.</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+        <div>
+          <PageTitle>Close the day</PageTitle>
+          <p className="-mt-5 text-quiet">{formatTodayLine(TODAY)}. The day is closed.</p>
+        </div>
+        <Link
+          href="/progress"
+          className="inline-flex min-h-11 items-center justify-center rounded-field bg-brand px-6 py-3 font-semibold text-white hover:bg-ink max-sm:w-full"
+        >
+          See progress
+        </Link>
+      </div>
 
       <section aria-labelledby="result" className="mt-8 rounded-card border border-line bg-card px-5 py-5 lg:px-6">
         <h2

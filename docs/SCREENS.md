@@ -35,6 +35,8 @@ The pictures are in `docs/design/`. This file says how each screen behaves.
 | Ready to check | `#E0E7FF` | `#1B35A8` |
 | Done | `#DDF3E7` | `#0E5A3F` |
 
+**Progress squares:** done `#1F7A55` with a white tick, missed `#E0681F` with a white cross, still planned `#C9D2E8` with a `#7F89AB` edge and no mark.
+
 **Types:** Bug, Client request, Change request, Approval, Follow-up, Routine. **Releases:** None, v2.1, v2.2.
 
 ## Rules used everywhere
@@ -55,7 +57,7 @@ The pictures are in `docs/design/`. This file says how each screen behaves.
 
 ## Shared parts
 
-- **Menu (manager):** Today, New (with the number left to sort), Priority feed, Plan, Close the day, then a search icon, and "Neha, manager" with Switch. Progress is a nice-to-have and is not in the menu, though the pictures still show it.
+- **Menu (manager):** Today, New (with the number left to sort), Priority feed, Plan, Close the day, Progress, then a search icon, and "Neha, manager" with Switch.
 - **Menu (member):** My tasks, Team plan, then "Ravi, member" with Switch.
 - **Owner, label, type, status, release:** a button that opens a short list. Never a plain browser dropdown.
 - **Due date:** a button that opens a calendar, with shortcuts Today, Tomorrow, This Friday, Next Monday. Under each day, small text shows how many tasks the owner has that day, or "free". Days before today can't be picked.
@@ -118,15 +120,16 @@ The pictures are in `docs/design/`. This file says how each screen behaves.
 - **Done:** tasks finished today.
 - "Save and close" saves each missed task with its reason and its first due date, and moves the due date to the new date. Each missed task gets a line in its history and in "What happened today".
 - **After "Save and close"** the screen stays open and shows the result: how many were done, how many were missed, and "Why tasks were missed", with each reason and how many tasks it covers. Below that, the missed tasks with owner, reason, first due date and new date, then the Done list.
-- A day can be closed once. After that the screen shows the result and says the day is closed. "Reset the data" opens the day again.
+- A day can be closed once. After that the screen shows the result and says the day is closed, with a "See progress" button. "Reset the data" opens the day again.
 
-### 8. Progress, `/progress` (08-progress.png): not built
+### 8. Progress, `/progress` (08-progress.png)
 
-Progress is a nice-to-have (see `docs/PRD.md`). It is hidden from the menu, and `/progress` opens Today. Close the day shows the day's result instead. If it is built later:
-
-- One square per task, by member and day: done, missed or still planned. A missed task stays on the day it was first due.
-- A table with the same numbers, and "Why tasks were missed" with the reasons saved at close.
-- Today, Week and Month. Week is the default.
+- One square per task, by member and day: done (a tick), missed (a cross) or still planned (empty). A missed task stays on the day it was first due, even after Close the day moves it. Clicking a square opens the task.
+- Missed means the task was saved as missed at Close the day. Before the day is closed, today's unfinished tasks are still planned.
+- "In numbers": a table with the same numbers per member (done, missed, planned, total) and a Team row.
+- "Why tasks were missed": each missed task with its owner and the reason saved at Close the day.
+- Today, Week and Month. Week is the default. Month has one column per week of December, like Plan.
+- Only in the manager's view, because it shows everyone's missed tasks.
 
 ### 9. Member view, `/my-tasks` (09-member-view.png)
 
@@ -175,3 +178,5 @@ Use these to check the work. Don't type them into the screens.
 | Search "payment" | 2 tasks and 2 comments |
 | Close the day, fresh data | 4 done, 4 not done |
 | After marking the price list done and closing the day | 5 done, 3 missed: Waiting on someone outside 1, Waiting for another task 1, Not tested yet 1 |
+| Progress, Week, fresh data | 9 done, 0 missed, 23 still planned |
+| Progress, Week, after the close above | 10 done, 3 missed, 19 still planned. Ravi 3/1/7/11, Meera 1/0/4/5, Aman 1/1/3/5, Sara 2/0/2/4, Kabir 1/1/2/4, Isha 2/0/1/3 (done/missed/planned/total) |

@@ -33,6 +33,12 @@
   --color-done: #ddf3e7;
   --color-done-ink: #0e5a3f;
 
+  /* Progress squares: done, missed, still planned. Each also has its own mark, so meaning never rests on colour alone. */
+  --color-square-done: #1f7a55;
+  --color-square-missed: #e0681f;
+  --color-square-planned: #c9d2e8;
+  --color-square-planned-edge: #7f89ab;
+
   /* Found words in search, and the "summary didn't load" banner */
   --color-highlight: #ffe08a;
   --color-warn: #fdefc6;

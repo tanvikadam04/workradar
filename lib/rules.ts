@@ -1396,3 +1396,125 @@ export function planCardDetail(task: Task): string {
     .filter(Boolean)
     .join(", ");
 }
+
+// ---------- Progress ----------
+
+export const PROGRESS_VIEWS = ["Today", "Week", "Month"] as const;
+export type ProgressView = (typeof PROGRESS_VIEWS)[number];
+
+/** What one square on Progress shows. */
+export type ProgressKind = "done" | "missed" | "planned";
+
+export const PROGRESS_KIND_TEXT: Record<ProgressKind, string> = {
+  done: "Done",
+  missed: "Missed",
+  planned: "Still planned",
+};
+
+/** One square: one task, on the day it was first due. */
+export type ProgressSquare = { task: Task; kind: ProgressKind; reason: Reason | null };
+
+/** A column on Progress: one day (Today and Week) or one week of the month (Month). */
+export type ProgressColumn = { first: string; last: string; label: string; spoken: string; isCurrent: boolean };
+
+/** The first and last day each view covers. */
+function progressRange(view: ProgressView): { first: string; last: string } {
+  if (view === "Today") return { first: TODAY, last: TODAY };
+  if (view === "Week") return { first: WEEK[0], last: WEEK[WEEK.length - 1] };
+  const weeks = monthWeeks(PLAN_MONTH);
+  return { first: weeks[0].first, last: weeks[weeks.length - 1].last };
+}
+
+/** The columns of each view. */
+export function progressColumns(view: ProgressView): ProgressColumn[] {
+  if (view === "Month") {
+    return monthWeeks(PLAN_MONTH).map((week) => ({
+      first: week.first,
+      last: week.last,
+      label: week.label,
+      spoken: `${week.label}${week.isThisWeek ? ", this week" : ""}`,
+      isCurrent: week.isThisWeek,
+    }));
+  }
+  const days = view === "Today" ? [TODAY] : [...WEEK];
+  return days.map((day) => ({
+    first: day,
+    last: day,
+    label: planDayText(day),
+    spoken: `${formatLongDay(day)}${day === TODAY ? ", today" : ""}`,
+    isCurrent: day === TODAY,
+  }));
+}
+
+/** A missed task stays on the day it was first due, even after Close the day moves it. */
+export function progressDay(task: Task): string {
+  return task.firstDue ?? task.due;
+}
+
+/** Missed if it was saved as missed when the day was closed, done if finished, otherwise still planned. */
+function progressSquare(task: Task, closed: ClosedDay | null): ProgressSquare {
+  const missed = closed?.missed.find((m) => m.taskId === task.id);
+  if (missed) return { task, kind: "missed", reason: missed.reason };
+  return { task, kind: task.status === "Done" ? "done" : "planned", reason: null };
+}
+
+const PROGRESS_ORDER: ProgressKind[] = ["missed", "done", "planned"];
+
+/** One owner's squares in one column: missed first, then done, then still planned. */
+export function progressCell(
+  tasks: Task[],
+  closed: ClosedDay | null,
+  owner: string,
+  column: ProgressColumn,
+): ProgressSquare[] {
+  const inCell = sortTasks(
+    tasks.filter((t) => {
+      const day = progressDay(t);
+      return t.owner === owner && column.first <= day && day <= column.last;
+    }),
+  ).map((t) => progressSquare(t, closed));
+  return PROGRESS_ORDER.flatMap((kind) => inCell.filter((s) => s.kind === kind));
+}
+
+export type ProgressCounts = { done: number; missed: number; planned: number; total: number };
+
+/** How many tasks are done, missed and still planned for the owners in the view. */
+export function progressCounts(
+  tasks: Task[],
+  closed: ClosedDay | null,
+  owners: string[],
+  view: ProgressView,
+): ProgressCounts {
+  const { first, last } = progressRange(view);
+  const squares = tasks
+    .filter((t) => owners.includes(t.owner) && first <= progressDay(t) && progressDay(t) <= last)
+    .map((t) => progressSquare(t, closed));
+  const count = (kind: ProgressKind) => squares.filter((s) => s.kind === kind).length;
+  return { done: count("done"), missed: count("missed"), planned: count("planned"), total: squares.length };
+}
+
+/** "This week: 10 done, 3 missed, 19 still planned. Each square is one task." */
+export function progressHeadline(counts: ProgressCounts, view: ProgressView): string {
+  const when = view === "Today" ? "Today" : view === "Week" ? "This week" : formatMonth(PLAN_MONTH);
+  return `${when}: ${counts.done} done, ${counts.missed} missed, ${counts.planned} still planned. Each square is one task.`;
+}
+
+/** The missed tasks in the view, with the reasons saved at Close the day. */
+export function progressMissed(closed: ClosedDay | null, owners: string[], view: ProgressView): MissedTask[] {
+  const { first, last } = progressRange(view);
+  return (closed?.missed ?? []).filter(
+    (m) => owners.includes(m.owner) && first <= m.firstDue && m.firstDue <= last,
+  );
+}
+
+/** "Why 3 tasks were missed", "Why 1 task was missed", or "Why tasks were missed" when none were. */
+export function missedHeading(count: number): string {
+  if (count === 0) return "Why tasks were missed";
+  return `Why ${plural(count, "task")} ${count === 1 ? "was" : "were"} missed`;
+}
+
+/** What a square means, in words: `"Payment page shows an error", missed: Waiting on someone outside`. */
+export function progressSquareText(square: ProgressSquare): string {
+  const state = PROGRESS_KIND_TEXT[square.kind].toLowerCase();
+  return `"${square.task.title}", ${state}${square.reason ? `: ${square.reason}` : ""}`;
+}

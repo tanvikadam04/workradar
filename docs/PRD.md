@@ -87,11 +87,12 @@ A team's work arrives in Slack, Jira, GitHub and email. Managers collect it by h
 
 | Must-have | Nice-to-have |
 | --- | --- |
-| Dashboard: AI summary, top work, immediate attention, who is stuck, what happened today | Progress report |
-| New tasks with promise catcher; priority feed; search | Live connections |
-| Task details: assign, mark done, snooze, labels, comments; plan check under each owner | Notifications |
-| Plan by week, sprint or month | Sprint capacity |
-| Close the day, with how many were done, how many were missed, and why | Trends in missed work |
-| Member view; empty and error states | Custom labels |
+| Dashboard: AI summary, top work, immediate attention, who is stuck, what happened today | Live connections |
+| New tasks with promise catcher; priority feed; search | Notifications |
+| Task details: assign, mark done, snooze, labels, comments; plan check under each owner | Sprint capacity |
+| Plan by week, sprint or month | Trends in missed work |
+| Close the day, with how many were done, how many were missed, and why | Custom labels |
+| Progress by today, week or month: done, missed and why | |
+| Member view; empty and error states | |
 
 **Decision I'm asking for:** a 4-week pilot with 10 managers, read-only tool access, and a security review.

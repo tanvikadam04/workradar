@@ -13,6 +13,7 @@ const BACK_TEXT: Record<string, string> = {
   "/feed": "Back to priority feed",
   "/plan": "Back to plan",
   "/close": "Back to close the day",
+  "/progress": "Back to progress",
   "/search": "Back to search",
   "/my-tasks": "Back to my tasks",
 };
