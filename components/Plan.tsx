@@ -6,6 +6,7 @@ import AddTaskForm from "@/components/AddTaskForm";
 import Avatar from "@/components/Avatar";
 import PageTitle from "@/components/PageTitle";
 import {
+  findTask,
   formatDay,
   formatLongDay,
   LABELS,
@@ -45,6 +46,8 @@ export default function Plan() {
   const [formOpen, setFormOpen] = useState(false);
   const [created, setCreated] = useState<Created | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  // "Reset the data" takes away a task just added here, so its note and Undo go too.
+  const justAdded = created?.ticket.taskId && findTask(state.tasks, created.ticket.taskId) ? created : null;
 
   // After a change, move the keyboard to the button that replaced the one pressed.
   const focusId = useRef<string | null>(null);
@@ -72,9 +75,9 @@ export default function Plan() {
   }
 
   function undoCreated() {
-    if (!created) return;
-    newTaskActions.undo(created.ticket);
-    setAnnouncement(`"${created.title}" is no longer in the plan.`);
+    if (!justAdded) return;
+    newTaskActions.undo(justAdded.ticket);
+    setAnnouncement(`"${justAdded.title}" is no longer in the plan.`);
     setCreated(null);
     focusId.current = "plan-add-a-task";
   }
@@ -124,15 +127,15 @@ export default function Plan() {
         {announcement}
       </p>
 
-      {created && (
+      {justAdded && (
         <div className="mt-6 flex flex-wrap items-center gap-3 rounded-card border border-line bg-card px-5 py-3">
-          <span className="font-semibold">{created.text}</span>
+          <span className="font-semibold">{justAdded.text}</span>
           <button id="plan-undo-created" type="button" onClick={undoCreated} className={UNDO_BUTTON}>
             Undo
           </button>
-          {created.ticket.taskId && (
+          {justAdded.ticket.taskId && (
             <Link
-              href={`/task/${created.ticket.taskId}`}
+              href={`/task/${justAdded.ticket.taskId}`}
               className="inline-flex min-h-11 items-center text-brand underline underline-offset-2 hover:text-ink"
             >
               Open the task
