@@ -626,7 +626,7 @@ export const closeDayActions = {
 
       // Newest first, like the rest of "What happened today".
       const lines: ActivityLine[] = [
-        activityLine(`close-${stamp}`, who, `Closed the day: ${closedResultText(closedDay)}`, ""),
+        activityLine(`close-${stamp}`, who, `Closed the day: ${closedResultText(closedDay).replace(/\.$/, "")}`, ""),
         ...notDone.map((t, index) =>
           activityLine(
             `close-${stamp}-${index}`,
