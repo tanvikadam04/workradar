@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { actions, PEOPLE, useStore } from "@/lib/store";
@@ -37,6 +38,18 @@ export default function Header() {
     return href === "/" ? pathname === "/" : pathname.startsWith(href);
   }
 
+  // On a phone the menu scrolls inside itself. Move it so the current screen's item is in view.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !current) return;
+    const left = current.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft;
+    const right = left + current.offsetWidth;
+    if (left < nav.scrollLeft) nav.scrollLeft = left;
+    else if (right > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = right - nav.clientWidth;
+  }, [pathname, state.viewer]);
+
   function handleSwitch() {
     const goingTo = isManager ? "/my-tasks" : "/";
     actions.switchViewer();
@@ -54,6 +67,7 @@ export default function Header() {
 
       {/* On a phone the menu takes its own row and scrolls inside itself. */}
       <nav
+        ref={navRef}
         aria-label="Main menu"
         className="order-last -mx-1 w-full overflow-x-auto lg:order-none lg:mx-0 lg:w-auto lg:flex-1"
       >
