@@ -191,7 +191,7 @@ function MyTaskRow({
           <LabelPill label={task.label} />
         </td>
 
-        <td className={cell}>
+        <td className={`${cell} max-lg:col-span-2`}>
           <span className={phoneLabel}>Status</span>
           <StatusPicker
             label={`Status of "${task.title}"`}
@@ -203,7 +203,7 @@ function MyTaskRow({
           </span>
         </td>
 
-        <td className={`${cell} pr-6 max-lg:pr-0`}>
+        <td className={`${cell} pr-6 max-lg:col-span-2 max-lg:pr-0`}>
           <span className={phoneLabel}>Comments</span>
           <button
             type="button"
