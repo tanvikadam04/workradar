@@ -21,9 +21,7 @@ export default function Header() {
         { href: "/", label: "Today" },
         { href: "/new", label: "New", badge: newCount },
         { href: "/feed", label: "Priority feed" },
-        { href: "/plan", label: "Plan" },
         { href: "/close", label: "Close the day" },
-        { href: "/progress", label: "Progress" },
       ]
     : [
         { href: "/my-tasks", label: "My tasks" },

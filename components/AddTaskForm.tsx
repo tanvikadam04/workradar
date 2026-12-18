@@ -12,7 +12,7 @@ const MEMBERS = PEOPLE.filter((p) => p.role === "member").map((p) => p.name);
 
 /**
  * "Add a task": a small form with a title, owner, due date, label and type.
- * The task goes straight into the plan. Shared, so Plan can use it too.
+ * The task goes straight into the plan. A shared part, so another screen can use it later.
  */
 export default function AddTaskForm({
   onAdded,

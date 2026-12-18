@@ -488,10 +488,10 @@ function NoNewTasks({ onAddTask, formOpen }: { onAddTask: () => void; formOpen: 
           Add a task
         </button>
         <Link
-          href="/plan"
+          href="/feed"
           className="inline-flex min-h-11 items-center rounded-field bg-brand px-5 font-semibold text-white hover:bg-ink"
         >
-          See the plan
+          See the priority feed
         </Link>
       </div>
     </section>

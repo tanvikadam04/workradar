@@ -11,15 +11,26 @@ import activityData from "@/data/activity.json";
 import syncData from "@/data/sync.json";
 import {
   canDeleteComment,
+  CLOSE_NEW_DATE,
+  closedResultText,
+  doneToday,
   factsKey,
   formatDay,
+  isDayClosed,
   isStuck,
+  lateCauseText,
+  notDoneToday,
+  suggestedReason,
   summaryFacts,
+  TODAY,
   TOMORROW,
   waitingQuestion,
 } from "@/lib/rules";
 import type {
   ActivityLine,
+  ClosedDay,
+  MissedTask,
+  Reason,
   Label,
   NewTask,
   Person,
@@ -42,6 +53,8 @@ export type State = {
   demo: { slackDown: boolean; summaryFailed: boolean };
   /** The saved summary. `null` until it has been written once. */
   summary: SavedSummary | null;
+  /** What "Save and close" saved. `null` until the day has been closed. */
+  closedDay: ClosedDay | null;
 };
 
 export const PEOPLE = peopleData as Person[];
@@ -60,6 +73,7 @@ function freshState(): State {
     viewer: "Neha",
     demo: { slackDown: false, summaryFailed: false },
     summary: null,
+    closedDay: null,
   });
 }
 
@@ -556,6 +570,74 @@ export const newTaskActions = {
         newTasks,
         activity: s.activity.filter((line) => line.id !== ticket.activityId),
       };
+    });
+  },
+};
+
+// ---------- Close the day ----------
+
+/** The reason and new date chosen for one task in "Not done". */
+export type CloseChoice = { reason: Reason; newDue: string };
+
+export const closeDayActions = {
+  /**
+   * "Save and close": save each missed task with its reason and the date it was first due,
+   * move it to its new date, and save the tasks done today. A day can be closed once.
+   * Tasks without a choice get the reason from their status and tomorrow's date.
+   */
+  close(choices: Record<string, CloseChoice>) {
+    setState((s) => {
+      if (isDayClosed(s.closedDay)) return s;
+      const who = s.viewer;
+      const notDone = notDoneToday(s.tasks);
+      const stamp = `${Date.now()}-${nextId++}`;
+      const missed: MissedTask[] = notDone.map((t) => ({
+        taskId: t.id,
+        title: t.title,
+        owner: t.owner,
+        reason: choices[t.id]?.reason ?? suggestedReason(s.tasks, t),
+        firstDue: t.firstDue ?? t.due,
+        newDue: choices[t.id]?.newDue ?? CLOSE_NEW_DATE,
+      }));
+      const closedDay: ClosedDay = {
+        day: TODAY,
+        done: doneToday(s.tasks).map((t) => ({ taskId: t.id, title: t.title, owner: t.owner })),
+        missed,
+        cause: lateCauseText(s.tasks, notDone),
+      };
+
+      const tasks = s.tasks.map((t) => {
+        const m = missed.find((item) => item.taskId === t.id);
+        if (!m) return t;
+        return {
+          ...t,
+          due: m.newDue,
+          firstDue: m.firstDue,
+          history: [
+            {
+              id: `history-close-${stamp}`,
+              at: "Just now",
+              text: `${who} closed the day: missed because "${m.reason}", moved from ${formatDay(t.due)} to ${formatDay(m.newDue)}`,
+            },
+            ...t.history,
+          ],
+        };
+      });
+
+      // Newest first, like the rest of "What happened today".
+      const lines: ActivityLine[] = [
+        activityLine(`close-${stamp}`, who, `Closed the day: ${closedResultText(closedDay)}`, ""),
+        ...notDone.map((t, index) =>
+          activityLine(
+            `close-${stamp}-${index}`,
+            who,
+            `Missed "${t.title}": ${missed[index].reason}. Moved to ${formatDay(missed[index].newDue)}`,
+            t.status,
+          ),
+        ),
+      ];
+
+      return { ...s, tasks, closedDay, activity: [...lines, ...s.activity] };
     });
   },
 };

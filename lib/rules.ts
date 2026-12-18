@@ -103,6 +103,11 @@ export type Task = {
   label: Label;
   owner: string;
   due: string;
+  /**
+   * The date the task was first due, kept when "Close the day" moves a missed task,
+   * so a task missed twice still shows the first day it was due. Not in the sample data.
+   */
+  firstDue?: string;
   release: Release | null;
   status: Status;
   statusFrom: string | null;
@@ -1133,4 +1138,113 @@ export function waitingQuestion(status: Status): string | null {
   if (status === "Stuck" || status === "Waiting on client") return "What or who are you waiting for?";
   if (status === "Need help") return "What do you need help with?";
   return null;
+}
+
+// ---------- Close the day ----------
+
+/** Why a task due today wasn't done. */
+export const REASONS = [
+  "Waiting on someone outside",
+  "Waiting for another task",
+  "Not tested yet",
+  "Too much work",
+  "Plan changed",
+] as const;
+export type Reason = (typeof REASONS)[number];
+
+/** A missed task as saved when the day was closed. */
+export type MissedTask = {
+  taskId: string;
+  title: string;
+  owner: string;
+  reason: Reason;
+  /** The date the task was first due. */
+  firstDue: string;
+  /** The date it was moved to. */
+  newDue: string;
+};
+
+/** What "Save and close" saves. A day can be closed once. */
+export type ClosedDay = {
+  day: string;
+  done: { taskId: string; title: string; owner: string }[];
+  missed: MissedTask[];
+  /** "2 of these 3 tasks are late because of …", or null when no one task holds up others. */
+  cause: string | null;
+};
+
+/** "Not done": every task due today that isn't done or snoozed, most pressing first. */
+export function notDoneToday(tasks: Task[]): Task[] {
+  return sortTasks(
+    tasks.filter((t) => t.due === TODAY && t.status !== "Done" && !isSnoozed(t)),
+  );
+}
+
+/** "Done": tasks due today that are finished. */
+export function doneToday(tasks: Task[]): Task[] {
+  return sortTasks(tasks.filter((t) => t.due === TODAY && t.status === "Done"));
+}
+
+/**
+ * The reason filled in from the status. Stuck with another task blocking it: waiting for
+ * another task. Other stuck tasks: waiting on someone outside. Ready to check: not tested yet.
+ * Anything else: too much work.
+ */
+export function suggestedReason(tasks: Task[], task: Task): Reason {
+  if (isStuck(task)) {
+    const blocked = task.blockedByTaskId !== null && tasks.some((t) => t.id === task.blockedByTaskId);
+    return blocked ? "Waiting for another task" : "Waiting on someone outside";
+  }
+  if (task.status === "Ready to check") return "Not tested yet";
+  return "Too much work";
+}
+
+/** A missed task's new date starts as tomorrow. */
+export const CLOSE_NEW_DATE = TOMORROW;
+
+/** "Tuesday, 15 December. 5 tasks done, 3 not done." */
+export function closeHeadline(done: number, notDone: number): string {
+  return `${formatTodayLine(TODAY)}. ${plural(done, "task")} done, ${notDone} not done.`;
+}
+
+/**
+ * When one unfinished task holds up others in the "Not done" list:
+ * `2 of these 3 tasks are late because of "Payment page shows an error".`
+ */
+export function lateCauseText(tasks: Task[], notDone: Task[]): string | null {
+  const groups = new Map<string, { root: Task; count: number }>();
+  for (const task of notDone) {
+    const root = rootProblem(tasks, task);
+    const group = groups.get(root.id) ?? { root, count: 0 };
+    group.count++;
+    groups.set(root.id, group);
+  }
+  const biggest = [...groups.values()]
+    .filter((g) => g.count >= 2 && g.root.status !== "Done")
+    .sort((a, b) => b.count - a.count)[0];
+  if (!biggest) return null;
+  return `${biggest.count} of these ${plural(notDone.length, "task")} are late because of "${biggest.root.title}".`;
+}
+
+/** True when today has already been closed. */
+export function isDayClosed(closed: ClosedDay | null): boolean {
+  return closed?.day === TODAY;
+}
+
+/** "5 tasks done, 3 missed." */
+export function closedResultText(closed: ClosedDay): string {
+  return `${plural(closed.done.length, "task")} done, ${closed.missed.length} missed.`;
+}
+
+/** "Why tasks were missed": each reason used, with how many tasks, in the order of REASONS. */
+export function missedReasons(missed: MissedTask[]): { reason: Reason; count: number }[] {
+  return REASONS.map((reason) => ({
+    reason,
+    count: missed.filter((m) => m.reason === reason).length,
+  })).filter((r) => r.count > 0);
+}
+
+/** "1 task" or "2 tasks". */
+export function tasksText(count: number): string {
+  return plural(count, "task");
 }

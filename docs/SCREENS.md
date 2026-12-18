@@ -55,7 +55,7 @@ The pictures are in `docs/design/`. This file says how each screen behaves.
 
 ## Shared parts
 
-- **Menu (manager):** Today, New (with the number left to sort), Priority feed, Plan, Close the day, Progress, then a search icon, and "Neha, manager" with Switch.
+- **Menu (manager):** Today, New (with the number left to sort), Priority feed, Close the day, then a search icon, and "Neha, manager" with Switch. Plan and Progress are nice-to-have and are not in the menu, though the pictures still show them.
 - **Menu (member):** My tasks, Team plan, then "Ravi, member" with Switch.
 - **Owner, label, type, status, release:** a button that opens a short list. Never a plain browser dropdown.
 - **Due date:** a button that opens a calendar, with shortcuts Today, Tomorrow, This Friday, Next Monday. Under each day, small text shows how many tasks the owner has that day, or "free". Days before today can't be picked.
@@ -83,7 +83,7 @@ The pictures are in `docs/design/`. This file says how each screen behaves.
 - One row per new task: title, a Request or Promise tag, the original message and where it came from.
 - Owner, due date, label and type are already filled in and can be changed in the row.
 - "Add" moves it to the plan. "X" removes it as not a task. "Add all" adds everything left. Both can be undone.
-- "Add a task" opens a small form with the same fields and a title. The Priority feed has no such button; Plan does.
+- "Add a task" opens a small form with the same fields and a title. Only this screen has it; the Priority feed doesn't.
 
 ### 4. Task details, `/task/[id]` (04-task-details.png)
 
@@ -100,7 +100,9 @@ The pictures are in `docs/design/`. This file says how each screen behaves.
 - Filter by tool: All tools, Slack, Jira, GitHub, Email.
 - Change the owner and due date in the row. Mark done and Snooze in the row.
 
-### 6. Plan, `/plan` (06-plan.png)
+### 6. Plan, `/plan` (06-plan.png): not built
+
+Plan is a nice-to-have (see `docs/PRD.md`) and is hidden from the menu. The plan check still shows under each name in the owner list. If it is built later:
 
 - A grid with one row per member and one column per day, Monday to Friday, with the plan check under each name.
 - Week is the default. Sprint shows 14 to 25 December. Month shows December with one column per week and a count in each cell.
@@ -111,10 +113,15 @@ The pictures are in `docs/design/`. This file says how each screen behaves.
 - Reasons: Waiting on someone outside, Waiting for another task, Not tested yet, Too much work, Plan changed.
 - Fill the reason from the status: stuck with another task blocking it, "Waiting for another task"; other stuck tasks, "Waiting on someone outside"; Ready to check, "Not tested yet"; anything else, "Too much work". The new date starts as tomorrow.
 - The line under the heading says: "Reasons are filled in from each task's status. Change any that are wrong." The picture says AI did this, but it is a simple rule, so don't call it AI.
+- When one unfinished task holds up others in the list, a line under the table says so: `2 of these 3 tasks are late because of "Payment page shows an error".`
 - **Done:** tasks finished today.
-- "Save and close" saves each missed task with its reason and its first due date, moves the due date, and opens Progress. A day can be closed once. After that the screen says the day is closed.
+- "Save and close" saves each missed task with its reason and its first due date, and moves the due date to the new date. Each missed task gets a line in its history and in "What happened today".
+- **After "Save and close"** the screen stays open and shows the result: how many were done, how many were missed, and "Why tasks were missed", with each reason and how many tasks it covers. Below that, the missed tasks with owner, reason, first due date and new date, then the Done list.
+- A day can be closed once. After that the screen shows the result and says the day is closed. "Reset the data" opens the day again.
 
-### 8. Progress, `/progress` (08-progress.png)
+### 8. Progress, `/progress` (08-progress.png): not built
+
+Progress is a nice-to-have (see `docs/PRD.md`) and is hidden from the menu. Close the day shows the day's result instead. If it is built later:
 
 - One square per task, by member and day: done, missed or still planned. A missed task stays on the day it was first due.
 - A table with the same numbers, and "Why tasks were missed" with the reasons saved at close.
@@ -165,4 +172,5 @@ Use these to check the work. Don't type them into the screens.
 | Plan check | Ravi 9 + 2 support, Meera 5, Aman 5, Sara 3 + 1 support, Kabir 4, Isha 3 |
 | Ravi's open tasks | 8 |
 | Search "payment" | 2 tasks and 2 comments |
-| After marking the price list done and closing the day | 10 done, 3 missed, 19 still planned |
+| Close the day, fresh data | 4 done, 4 not done |
+| After marking the price list done and closing the day | 5 done, 3 missed: Waiting on someone outside 1, Waiting for another task 1, Not tested yet 1 |
